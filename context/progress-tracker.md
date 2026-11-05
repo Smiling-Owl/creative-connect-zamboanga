@@ -1,6 +1,22 @@
 # Progress Tracker
 
-Last updated: 2026-10-28.
+Last updated: 2026-11-05.
+
+## Sites baseline correction — 2026-11-05
+
+The first Sites preparation incorrectly used `feature/mvp-completion` before the Vinta and JUNTO revisions. User identified the visual regression. That Sites version 1 is obsolete for client review; it was never deployed. The authoritative baseline for this correction is current `main`, `e003e3820f5d69301dcac45d7ede8b78ce22b2ef`, including modern Vinta v2 and the supplied JUNTO logo/favicon. The clean Vinta checkout was fast-forwarded to that baseline before editing.
+
+Correction scope: preserve design tokens/CSS, layout, hero, navigation/phone menu, typography, branding/assets, council numeral styling, and the Apple/GOV.UK/Linear/Stripe principles in `ui-context.md`; reapply only the reviewed public-preview wording and fictional/browser-local disclosure improvements. GPT-6 Luna implements; GPT-6.1 Sol independently verifies against the correct baseline. Add a welcome regression covering the loaded JUNTO logo and actual hero/action colours so a pre-theme snapshot cannot silently pass again.
+
+Working source: `E:/side-work/hermosa-vinta-theme`, `feature/vinta-modern`. Sites source: `E:/side-work/sites/creative-connect-client-review`; preserve its `.git` and `.openai/hosting.json` and reuse the same private Site ID `appgprj_6aec85fad8688191957bba5d8a6432a4`. Save a corrected version without deployment. No new backend, integration, dependencies, or GitHub main changes are authorized by this correction. Verification and the corrected saved version are recorded below after completion; historical MVP/theme checks below are not current-session evidence.
+
+Completed: private **JUNTO — Vinta Client Review**, saved **version 2**, ID `appgprj_6aec85fad8688191957bba5d8a6432a4~appgver_f430df542e0081918a9ca0a029d5f33e`; Sites source SHA `adc3148d6124e6ad41cc9f40fd950eb61f701690`. Archive accepted; no deployment ID and no live URL. Version 1 is superseded, not deleted.
+
+- GPT-6.1 Sol approved after independent raw-hash comparison: design CSS/tokens, JUNTO assets/favicon, hero markup, overview numerals, routes, index, and design-principle context match main `e003e382` byte-for-byte. Corrected staging matches the reviewed source. Domain, state, fixtures, and dependency files have no changes.
+- Current-session final checks: typecheck/lint/build pass; 180 unit tests; **82/82 browser tests** (1.8 minutes); diff check clean. Tests cover loaded JUNTO logos, home link, actual Vinta colours, mobile Menu, role journeys, all-route accessibility/viewport checks. The longer first label caused real 320 px overflow and was shortened to **Prototype · fictional · this browser only**; final suite is green after that repair.
+- Root visual checks: welcome plus council/creative previews at 320/1280 px, with one confirmation batch after the label repair. No final overflow. Local packaged preview at port 4197 and logo both return HTTP 200.
+- Sites build: 134.64 KB gzipped JS, 5.92 KB gzipped CSS. Seven packaged files include index, CSS, JS, hosting manifest, two JUNTO PNGs, and favicon; no source credentials. README/SITES record the corrected source and save-only boundary. Original pre-theme checkout is explicitly marked superseded to prevent reuse.
+- No GitHub main merge/push or deployment was performed. Presenter-laptop rehearsal, real browser zoom, and manual screen-reader checks remain human handoffs.
 
 ## Current Phase
 

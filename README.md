@@ -94,13 +94,14 @@ Choose a persona in **Demo controls**. Each is fictional.
 - **English only.** No translation.
 - **No export.** The prototype does not export records, files, or reports, and it accepts no file uploads.
 - **Storage.** Saved demo data is versioned. Older saved data is reset to the starting data with a notice. Blocked storage means in-memory use only.
-- **No deployment.** No hosting, domain, or publication is set up. The local static build (`npm run build` then `npm run preview`) is the only supported way to present it.
+- **Sites review version.** Private Sites version 2 preserves the latest JUNTO branding and modern Vinta design. Version 1 used an outdated pre-theme baseline and is superseded. Neither version has been deployed; the local static build remains the meeting fallback. Hosting does not add shared records or real accounts, messaging, or synchronization. See `SITES.md` for source ownership and version history.
 - **Accessibility checks are automated.** Axe, keyboard, and zoom-approximation checks run in the browser suite. A manual screen-reader check and a 200% zoom check on the presenting machine are not recorded here.
 - **Browser coverage.** The browser suite runs on desktop Chromium only.
 
 ## Documentation
 
 - `DEMO.md`: the single demonstration script (main and alternate stories, talking points, pre-demo checklist, presenter-laptop checklist, and handoff record).
+- `SITES.md`: saved Sites review versions, source ownership, and publication boundaries.
 - `context/`: the product scope, architecture, UI rules, code standards, feature specifications, and progress tracker. Read `AGENTS.md` before changing the project.
 - Operational requirements for any future hosting, real authentication, consent handling, or data protection are not defined in this prototype. Record them in `context/` before they are built.
 

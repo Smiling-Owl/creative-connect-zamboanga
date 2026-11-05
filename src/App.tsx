@@ -95,7 +95,7 @@ function Layout() {
             <span className="brand-name" aria-hidden="true">JUNTO</span>
           </a>
           <span>Proposed service concept for the Zamboanga City Creative Council — not an official council site</span>
-          <span className="prototype-marker">Prototype · fictional data</span>
+          <span className="prototype-marker">Prototype · fictional · this browser only</span>
         </div>
         <button
           type="button"
@@ -145,7 +145,7 @@ function Layout() {
         <Outlet />
       </main>
       <footer className="site-footer">
-        Prototype with fictional data. No real credentials, messages, or personal records are processed.
+        Use fictional details only. Changes stay in this browser. No account credentials are checked and no messages are sent.
       </footer>
     </div>
   );

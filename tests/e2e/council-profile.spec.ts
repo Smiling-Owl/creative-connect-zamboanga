@@ -64,6 +64,8 @@ test('council can approve public content after membership was verified without r
   });
   await page.reload();
   await page.goto('./#/council/applications/rec-noel');
+  await expect(page.getByRole('heading', { name: 'Public directory preview' })).toBeVisible();
+  await expect(page.getByText('This shows the profile details that could appear in the directory. Private work examples are left out.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Public content review' })).toBeVisible();
   await page.getByRole('button', { name: 'Approve public content' }).click();
   const saved = await page.evaluate(() => JSON.parse(window.localStorage.getItem('ccz-demo:v1') ?? '{}'));

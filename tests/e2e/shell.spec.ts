@@ -22,8 +22,27 @@ test.beforeEach(async ({ page }) => {
 test('loads the welcome view with a single level-one heading and the prototype marker', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Welcome and program explanation' })).toBeVisible();
   await expect(page.getByText('Proposed service concept for the Zamboanga City Creative Council — not an official council site')).toBeVisible();
-  await expect(page.getByText('Prototype · fictional data')).toBeVisible();
+  await expect(page.getByText('Prototype · fictional · this browser only')).toBeVisible();
+  await expect(page.getByText('Use fictional details only. Changes stay in this browser. No account credentials are checked and no messages are sent.')).toBeVisible();
+  const logo = page.locator('.site-header .brand-logo');
+  await expect(logo).toHaveAttribute('alt', 'JUNTO');
+  await expect(logo).toHaveAttribute('src', './junto-logo-512.png');
+  await expect(logo).toBeVisible();
+  expect(await logo.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(page.locator('.site-header .wordmark > a')).toHaveAttribute('href', '#/');
+  await expect(page.locator('.brand-name')).toHaveText('JUNTO');
+  const vintaColors = await page.locator('.welcome-panel').evaluate((hero) => ({
+    green: getComputedStyle(document.documentElement).getPropertyValue('--vinta-green').trim(),
+    hero: getComputedStyle(hero).backgroundColor,
+    action: getComputedStyle(hero.querySelector('.btn-primary')!).backgroundColor,
+    logoLoaded: (hero.querySelector('.hero-logo') as HTMLImageElement).naturalWidth > 0,
+  }));
+  expect(vintaColors).toEqual({ green: '#008735', hero: 'rgb(43, 46, 50)', action: 'rgb(254, 186, 0)', logoLoaded: true });
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(page.getByText('Prototype · fictional · this browser only')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await expect(page.getByRole('button', { name: 'Menu', expanded: false })).toBeVisible();
 });
 
 test('makes no requests outside the prototype origin, including on a full page load', async ({ page }) => {
