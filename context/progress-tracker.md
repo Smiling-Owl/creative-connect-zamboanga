@@ -1,6 +1,10 @@
 # Progress Tracker
 
-Last updated: 2026-11-05.
+Last updated: 2026-11-06.
+
+## GitHub publication — 2026-11-06
+
+User authorized publishing the corrected JUNTO/Vinta refinements to GitHub. The reviewed application/test revision is `dbd0423b673f3c0e8c70c71d97a37464c824083b` (180 unit tests and 82 browser tests passed in the preceding refinement session). Fetch confirmed `origin/main` at `e003e3820f5d69301dcac45d7ede8b78ce22b2ef`, one commit behind, with no divergent changes; the main checkout was clean. Integration uses a fast-forward and normal push, preserving history. These notes are documentation-only after the verified revision. This authorization does not deploy or change access to the saved Sites version.
 
 ## Sites baseline correction — 2026-11-05
 

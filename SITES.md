@@ -4,7 +4,7 @@ Requested on 2026-11-05: refine the existing MVP and save a Sites version for re
 
 ## Source and hosting boundaries
 
-- Application source: `E:/side-work/hermosa-vinta-theme`, branch `feature/vinta-modern`. Its GitHub history and remote are preserved; this task does not merge or push that branch to GitHub.
+- Application editing checkout: `E:/side-work/hermosa-vinta-theme`, branch `feature/vinta-modern`. On 2026-11-06 the user authorized fast-forwarding the verified refinements (`dbd0423b673f3c0e8c70c71d97a37464c824083b`) into `main` and pushing to the existing GitHub repository. This supersedes the earlier no-GitHub-push boundary for the preparation task; Sites deployment remains unauthorized.
 - Sites checkout: `E:/side-work/sites/creative-connect-client-review`. It contains a copy of the reviewed source, a Sites-owned source repository, and `.openai/hosting.json` declaring `static.directory: dist`.
 - Site: **JUNTO — Vinta Client Review**, project ID `appgprj_6aec85fad8688191957bba5d8a6432a4`. The same Site was renamed to reflect the existing brand. It was created private and remains unpublished.
 - Saved version **1**, ID `appgprj_6aec85fad8688191957bba5d8a6432a4~appgver_0b788d4a20488191ab549abcfd2af896`, uses Sites source commit `8f65bfcbebd051137adee3602c0a9972962caecc`. The archive was accepted; no deployment was requested or created. This result was recorded in the application checkout after saving, so the saved snapshot's documentation still describes preparation in progress. Version 1 used a stale pre-theme baseline and is superseded by the Vinta/JUNTO correction; do not use it for the client review.
