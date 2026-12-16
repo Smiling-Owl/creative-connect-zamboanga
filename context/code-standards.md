@@ -74,7 +74,7 @@ Feature 09 update (2026-10-28): no production changes. `journeys.spec.ts` and `a
 
 Behavior-preserving screen refactor (2026-12-16): `App.tsx` delegates to `src/app/AppShell.tsx`; view dispatch is an explicit route-ID map; navigation tab state and intake focus targets are shared helpers; dead placeholder UI was removed; public/intake/coordinator/council/opportunity screens were split into one module per screen with pure helpers (`opportunityFieldTarget`, intake helpers, `caseLabel`). No route, label, accessible-name, domain-rule, or visual changes.
 
-Refactor hardening (2026-12-16): added direct unit tests for the demo store (`src/state/store.test.tsx`) and extracted `conflictDiff` helpers (`src/views/coordinator/conflictDiff.ts`) with tests. Screen/component TSX was formatted for readability with print width 120. Current verification baseline: 202 unit tests and 82 browser tests.
+Refactor hardening (2026-12-16): added direct unit tests for the demo store (`src/state/store.test.tsx`) and extracted `conflictDiff` helpers (`src/views/coordinator/conflictDiff.ts`) with tests. Screen/component TSX was formatted for readability with print width 120. Current verification baseline: 206 unit tests (including 4 architecture-boundary guards in `src/test/architecture.test.ts`) and 82 browser tests.
 
 ## Naming
 
