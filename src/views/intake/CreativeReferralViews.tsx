@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { OpportunityDetail } from '../public/PublicViews';
+import { OpportunityDetail } from '../public/OpportunityDetail';
 import { NotificationList } from '../../components/NotificationList';
 import { AccessDenied, Button, Notice, StatusBadge } from '../../components/ui';
 import { openCase } from '../../domain/cases';
@@ -11,8 +11,8 @@ import { demoTime, useDemo } from '../../state/store';
 
 export function CreativeReferralView() {
   const { referralId = '' } = useParams();
-  const { actor } = useDemo();
-  const recordId = useDemo().state.data.records.find((item) => item.personId === actor.id)?.id ?? 'none';
+  const { state, actor } = useDemo();
+  const recordId = state.data.records.find((item) => item.personId === actor.id)?.id ?? 'none';
   return <CreativeReferrals key={`${actor.id}:${recordId}:${referralId}`} referralId={referralId} />;
 }
 

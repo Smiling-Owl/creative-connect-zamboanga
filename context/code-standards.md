@@ -1,6 +1,6 @@
 # Code Standards
 
-Project-specific conventions for the Vite + React + TypeScript prototype. The layout below is the implemented one; deviations from the original plan are noted inline.
+Project-specific conventions for the current Vite + React + TypeScript prototype phase of this long-term project. The layout below is the implemented one; deviations from the original plan are noted inline. These standards apply until an approved later phase changes the architecture; do not infer backend, real-data, or production-auth work from the long-term roadmap.
 
 ## Language / Framework Conventions
 
@@ -15,7 +15,8 @@ Implemented layout:
 
 ```
 src/
-  App.tsx, main.tsx        # router, shell layout, mount
+  App.tsx, main.tsx        # router/provider mount; delegates shell and screen dispatch
+  app/                     # AppShell (layout, focus restoration, explicit view dispatch), focus targets, nav helpers (+ tests)
   routes.ts                # view map (IDs, paths, role gates) and per-role navigation
   labels.ts                # the only place for user-facing status wording (ui-context vocabulary)
   domain/                  # pure rules: no React, no storage, no Date.now()
@@ -41,10 +42,10 @@ src/
   components/PublicProfileCard.tsx # allow-listed public profile and draft-preview rendering
   components/ProfileFieldsEditor.tsx # shared profile field editing (C02, council, coordinator)
   components/NotificationList.tsx    # one labelled in-app notification list for C01, C03, F01, M01
-  views/public/           # public discovery and simulated access
-  views/intake/           # shared intake/review, creative status (C01) and referrals (C03)
-  views/coordinator/      # F01 workspace/device queue, F02 assisted record
-  views/council/          # M01 queue + overview panel, M02 review, C02 profile, M03–M05 opportunities/referrals
+  views/public/           # public discovery and simulated access, split by screen; shared OpportunityDetail and public copy
+  views/intake/           # shared intake form/review, creative home (C01), helpers, referrals (C03)
+  views/coordinator/      # F01 workspace, device queue cards/diff, F02 assisted record (one module per screen/part)
+  views/council/          # M01 queue + overview panel, M02 review, C02 profile, M03–M05 opportunities/referrals, pure helpers
   demo/DemoControls.tsx    # demo controls outside the product chrome
   styles/                  # tokens.css, base.css
   test/                    # Vitest setup and helpers
@@ -53,23 +54,25 @@ tests/e2e/                 # Playwright: shell, public-access, intake, coordinat
                            # a11y-responsive (every route), support.ts helpers
 ```
 
-Planned names that changed during implementation: `permissions.ts` became `policy.ts`, and `references.ts` became `core.ts`. All routes in `routes.ts` now have real views; the placeholder branch in `App.tsx` is unreachable for known routes. Each feature moves its view into `src/views/<area>/`. Domain modules never import from `state/`, `components/`, or `views/`.
+Planned names that changed during implementation: `permissions.ts` became `policy.ts`, and `references.ts` became `core.ts`. All routes in `routes.ts` now have real views via explicit screen dispatch in `src/app/AppShell.tsx`; the former placeholder branch and its CSS were removed in the 2026-12-16 refactor. Each feature moves its view into `src/views/<area>/`. Domain modules never import from `state/`, `components/`, or `views/`.
 
-Feature 03 update (2026-10-27): P01–P06 and A01–A02 are implemented in `src/views/public/PublicViews.tsx`; other feature views remain placeholders. `OpportunityDetail` is exported for reuse. `tests/e2e/public-access.spec.ts` covers public/access journeys, private-profile boundaries, bounded return context, recovery, accessibility, and narrow-screen rendering. Directory filtering now includes an exact skill option.
+Feature 03 update (2026-10-27): P01–P06 and A01–A02 are implemented under `src/views/public/` (split into one module per screen on 2026-12-16; `PublicViews.tsx` is a thin re-export). `OpportunityDetail` is exported from `OpportunityDetail.tsx` for reuse. `tests/e2e/public-access.spec.ts` covers public/access journeys, private-profile boundaries, bounded return context, recovery, accessibility, and narrow-screen rendering. Directory filtering now includes an exact skill option.
 
-Feature 04 update (2026-10-27): R01/R02 and C01 live in `src/views/intake/IntakeViews.tsx`. `intakeValidationErrors` supplies field keys/messages; `validateIntake` retains the domain result contract. `projectPublicIntake` produces an unpublished preview using the same allow-list boundary and `PublicProfileCard` as P03. UI progress/receipt context is persisted separately from domain draft fields in schema version 3. `tests/e2e/intake.spec.ts` covers intake/status and alternate branches without adding production test backdoors or council-review screens.
+Feature 04 update (2026-10-27): R01/R02 and C01 live under `src/views/intake/` (split into form, review, creative home, and shared helpers on 2026-12-16; `IntakeViews.tsx` is a thin re-export). `intakeValidationErrors` supplies field keys/messages; `validateIntake` retains the domain result contract. `projectPublicIntake` produces an unpublished preview using the same allow-list boundary and `PublicProfileCard` as P03. UI progress/receipt context is persisted separately from domain draft fields in schema version 3. `tests/e2e/intake.spec.ts` covers intake/status and alternate branches without adding production test backdoors or council-review screens.
 
 Classification revision (2026-10-27): the required domain field extends intake, projection, public-content fingerprint, and directory filtering; specific practice is free text. Persisted shape is now schema version 4, using the existing mismatch/reset notice. Visible location labels use **General location**, retaining internal `area` and fictional values.
 
-Features 05–07 update (2026-10-27): F01/F02 in `src/views/coordinator/CoordinatorViews.tsx`; M01/M02/C02 in `src/views/council/CouncilViews.tsx`; M03–M05 in `src/views/council/OpportunityViews.tsx`; C03 in `src/views/intake/CreativeReferralViews.tsx`. Browser coverage: `coordinator.spec.ts`, `council-profile.spec.ts`, `opportunities.spec.ts`.
+Features 05–07 update (2026-10-27): F01/F02 under `src/views/coordinator/`; M01/M02/C02 under `src/views/council/`; M03–M05 under `src/views/council/`; C03 in `src/views/intake/CreativeReferralViews.tsx`. The coordinator, council, and opportunity modules were split by screen on 2026-12-16; the old plural files are thin re-exports. Browser coverage: `coordinator.spec.ts`, `council-profile.spec.ts`, `opportunities.spec.ts`.
 
 Feature 08 update (2026-10-28): `CouncilOverviewPanel.tsx` renders `councilOverview`; `overviewText.ts` formats "x of y (window)" and renders empty bases as "—" with "no records yet" (never NaN/Infinity/0%). Known exception to "labels only in `labels.ts`": in-app notice sentences remain in `NOTICE_TEXT` in `domain/selectors.ts`, written in a neutral voice so every role's list reads correctly.
 
 Vinta theme (2026-10-28): all colour, type, and spacing live in `tokens.css` (`--vinta-*` palette plus text-safe accent/link/status tokens); `base.css` holds the band (inline SVG data-URI pseudo-elements), pill buttons, flat cards, and the role-area colour via `data-area` on `.app-shell` (derived from the actor role, no new state). Decorative SVGs are `aria-hidden` and `focusable="false"` and use `.sail-*` classes, never hex literals in TSX. `FigureText` in `CouncilOverviewPanel.tsx` splits the leading numeral for large-figure styling without changing text.
 
-Modern revision (2026-10-28): the phone Menu disclosure in `App.tsx` is UI-only state; it resets during render when the route or persona key changes (no setState in effects) and handles Escape only when focus is inside the header.
+Modern revision (2026-10-28): the phone Menu disclosure in `AppShell.tsx` is UI-only state; it resets during render when the route or persona key changes (no setState in effects) and handles Escape only when focus is inside the header.
 
 Feature 09 update (2026-10-28): no production changes. `journeys.spec.ts` and `a11y-responsive.spec.ts` share helpers in `tests/e2e/support.ts`. Two tests seed browser state through the saved `ccz-demo:v1` envelope (`page.evaluate` + reload) where the UI cannot reach the state directly; no production test hook exists.
+
+Behavior-preserving screen refactor (2026-12-16): `App.tsx` delegates to `src/app/AppShell.tsx`; view dispatch is an explicit route-ID map; navigation tab state and intake focus targets are shared helpers; dead placeholder UI was removed; public/intake/coordinator/council/opportunity screens were split into one module per screen with pure helpers (`opportunityFieldTarget`, intake helpers, `caseLabel`). No route, label, accessible-name, domain-rule, or visual changes.
 
 ## Naming
 
@@ -138,6 +141,8 @@ No telemetry or remote logging. `console` output is limited to development warni
 Follow `ui-context.md` → Accessibility. Every new view must pass the axe scan with no serious or critical violations and be operable by keyboard before it is reported complete.
 
 ## Verification Commands
+
+The same checks are automated in `.github/workflows/ci.yml`; see `context/development-pipeline.md` for the required gates and change flow.
 
 Features 01–09 verified on 2026-10-28 (Windows development workstation) on branch `feature/mvp-completion`. Re-run before citing these results for later code changes. Features 08–09 were implemented by a Claude Haiku 5.5 worker and independently verified by a Claude Sonnet 5.5 reviewer (both reran every command); the orchestrator reran the full set afterwards.
 

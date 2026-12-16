@@ -1,6 +1,25 @@
 # Progress Tracker
 
-Last updated: 2026-11-06.
+Last updated: 2026-12-16.
+
+## Prototype screen refactor — 2026-12-16
+
+Behavior-preserving refactor of the current prototype screens and helpers:
+
+- `App.tsx` now mounts the router/provider only; `src/app/AppShell.tsx` owns layout, focus restoration, and explicit view-ID dispatch. Removed the unreachable build-status placeholder branch and its `.placeholder` CSS.
+- Extracted `src/app/navigation.ts` (role-aware coordinator/council tab active state, with tests), `src/app/focus.ts` (shared intake focus targets), and shared `VIEWS` guidance remains intact.
+- Split screen modules: `views/public/` (Welcome, Directory, PublicProfile, Opportunities/OpportunityPage, OpportunityDetail, Guidance, Access, Recovery, public copy); `views/intake/` (IntakeForm, IntakeReview, CreativeHome, helpers, referral view); `views/coordinator/` (CoordinatorWorkspace, QueueCard/ConflictDiff, AssistedRecord); `views/council/` (CouncilView, CouncilQueue, CouncilRecord, CreativeProfileView, OpportunityManagement, OpportunityEditor, ReferralTracker, caseLabel, opportunity editor helpers). Old plural screen files remain thin re-exports.
+- Extracted `opportunityFieldTarget` for opportunity validation focus mapping and added tests; added intake-helper tests; fixed a duplicate `useDemo()` call in `CreativeReferralView`.
+- Verification: typecheck, lint, 189 unit tests, production build, and 82/82 Playwright browser/accessibility tests pass; `git diff --check` clean. No route, label, accessible-name, domain-rule, or visual changes. Chromium was installed locally for the browser suite.
+- CI follow-up (same branch): Ubuntu/Chromium font metrics made the non-wrapping prototype marker 2px wider than the 320px viewport. The marker now allows wrapping and is capped at 100% on narrow screens; verified on GitHub Actions.
+
+## Development pipeline — 2026-12-16
+
+Added `.github/workflows/ci.yml` and `context/development-pipeline.md`. CI runs typecheck, lint, unit tests, and build in one job and Playwright browser/accessibility tests in a second job for PRs to `main`, pushes to `main`, and manual dispatch. Documented branch/PR flow, verification expectations, release/phase gates, and pipeline evolution rules. This adds automation/documentation only; no application code, dependencies, hosting, deployment, or secrets were added. Branch protection is documented as a maintainer step, not claimed as configured.
+
+## Context reframing — 2026-12-16
+
+The canonical context now frames Creative Connect Zamboanga as a long-term product commitment rather than a one-week ideathon or MVP-only project. The current phase remains the browser-only, fictional-data prototype already implemented below; no new backend, real data, authentication, integrations, or production operations were authorized. Historical MVP/ideathon entries below are retained as accurate history of the completed prototype phase.
 
 ## GitHub publication — 2026-11-06
 
@@ -24,11 +43,11 @@ Completed: private **JUNTO — Vinta Client Review**, saved **version 2**, ID `a
 
 ## Current Phase
 
-The MVP (Features 01–09) is implemented, verified, and integrated: `main` was fast-forwarded to `feature/mvp-completion` at `e9b44e7c8db9b29e5ae6161bb4ebef4a7f2483fb` and pushed to `origin/main` on 2026-10-28 (local and remote hashes matched). Remaining items are human handoffs (presenter laptop, non-builder rehearsal, manual screen reader, real 200% zoom) and team decisions, not unbuilt features.
+The original prototype phase (Features 01–09, historically labeled MVP) is implemented, verified, and integrated: `main` was fast-forwarded to `feature/mvp-completion` at `e9b44e7c8db9b29e5ae6161bb4ebef4a7f2483fb` and pushed to `origin/main` on 2026-10-28 (local and remote hashes matched). The project continues as a long-term product; next-phase scope requires explicit approval. Remaining prototype-phase items are human handoffs (presenter laptop, non-builder rehearsal, manual screen reader, real 200% zoom) and team decisions, not unbuilt features.
 
 ## Current Goal
 
-Complete the presenter-laptop handoff in `DEMO.md` and the manual accessibility checks. Features 08–09 used a Claude Haiku 5.5 worker with independent Claude Sonnet 5.5 verification, as the user requested on 2026-10-28; Features 05–07 used the earlier GPT-6 Luna / GPT-6.1 Sol routing. Root (orchestrator) owns scope, integration, documentation, and final verification.
+Continue the long-term product with the current browser-only prototype phase as the approved baseline. Next-phase scope, architecture, real-data governance, and production work require explicit approval; no such work is authorized by the context reframing. Remaining prototype-phase handoffs are the presenter-laptop step in `DEMO.md` and manual accessibility checks. Features 08–09 used a Claude Haiku 5.5 worker with independent Claude Sonnet 5.5 verification, as the user requested on 2026-10-28; Features 05–07 used the earlier GPT-6 Luna / GPT-6.1 Sol routing. Root (orchestrator) owns scope, integration, documentation, and final verification.
 
 ## Milestones
 
@@ -210,4 +229,4 @@ Existing history is preserved. Integration targets main in E:/dev-work/hermosa. 
 1. On the presenter laptop: follow the `DEMO.md` presenter checklist (`npm ci`, `npm run build`, `npm run preview`), then have a teammate who did not build the app run both stories and fill in the handoff table.
 2. Do a manual screen-reader spot check and a real 200% zoom check, and record the results here.
 
-Open questions: exact event date/demo duration, team ownership, judge hosting/access, approved guidance/contact routes, whether a deck/video is required, and the full-capacity invitation rule. These do not block the fictional prototype.
+Open questions: next-phase priority and timing, team ownership across phases, reviewer/early-user hosting/access, approved guidance/contact routes, whether presentation collateral is required, and the full-capacity invitation rule. These do not block the current fictional prototype.

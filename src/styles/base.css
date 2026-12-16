@@ -236,6 +236,7 @@ a {
 .prototype-marker {
   order: 3;
   display: inline-block;
+  max-width: 100%;
   margin-left: 0;
   padding: 0 var(--space-2);
   border: 1px dashed var(--color-demo);
@@ -244,7 +245,8 @@ a {
   font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.6;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* Phone menu: a 44px pill with a CSS three-bar icon. The nav stays hidden (no focusable links) until the menu is opened. */
@@ -525,13 +527,6 @@ main:has(.public-grid, .card-list, .coordinator-stack, .overview-panel, .record-
 
 .lead {
   color: var(--color-ink-muted);
-}
-
-.placeholder {
-  background: var(--color-surface);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4);
-  box-shadow: 0 0 0 1px var(--color-ring);
 }
 
 .coordinator-stack { display: grid; gap: var(--space-5); }

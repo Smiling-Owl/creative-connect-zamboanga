@@ -1,10 +1,10 @@
 # UI Context
 
-UI is central to this project: the deliverable is a clickable prototype judged by how understandable its journeys are. Status markers: APPROVED / PROPOSED / OPEN as in `architecture-context.md`. Visual details below are PROPOSED unless stated.
+UI is central to this long-term product: the current prototype-phase deliverable is a clickable prototype judged by how understandable its journeys are, and later phases build on the same clarity, accessibility, and low-bandwidth principles. Status markers: APPROVED / PROPOSED / OPEN as in `architecture-context.md`. Visual details below are PROPOSED unless stated.
 
 ## Product Feel
 
-A calm, trustworthy public service that helps people, not a marketing site or a marketplace. Plain language, honest about limits, never promising work or certification. Every screen answers "where am I, what is the status, what happens next?". The prototype is visibly a prototype: a persistent but unobtrusive "Prototype · fictional data" marker in the product chrome.
+A calm, trustworthy public service that helps people, not a marketing site or a marketplace. Plain language, honest about limits, never promising work or certification. Every screen answers "where am I, what is the status, what happens next?". In the current prototype phase, the product is visibly a prototype: a persistent but unobtrusive "Prototype · fictional data" marker in the product chrome. Removing that marker requires an approved later phase with real authentication, data handling, and operational controls.
 
 ## Visual Direction
 
@@ -143,7 +143,7 @@ Defined once as CSS custom properties in `src/styles/tokens.css`. Contrast stays
 
 Palette contrast reference: orange `#FE4800` 3.22:1 and blue `#007ED5` 4.00:1 on `#F8F8F8` (large text/UI only); green `#008735` 4.38:1 (use the text-safe `#008434`); yellow `#FEBA00` 1.62:1 (never text on light; dark text on yellow is 7.95:1).
 
-Surfaces are flat: 1 px dividers, no blur shadows or filters. No dark mode in this release; colors must not depend on OS theme (`color-scheme: light`).
+Surfaces are flat: 1 px dividers, no blur shadows or filters. No dark mode in the current prototype phase; colors must not depend on OS theme (`color-scheme: light`).
 
 ## Status Vocabulary
 
@@ -209,6 +209,6 @@ No decorative motion. Transitions of colour or opacity up to 150 ms run only und
 
 - English only for now; no machine-translated or invented local terms.
 - Fictional adults only; placeholder evidence tiles, no real artwork or photos.
-- No dead-end controls: anything not implemented is rendered as disabled with "Not available in this prototype" text, or omitted.
+- No dead-end controls: anything not implemented in the current prototype is rendered as disabled with "Not available in this prototype" text, or omitted; a later phase that implements it must update this context.
 - No council logo, seal, name lockup, or supplied pattern artwork; the vinta palette is used by team direction (2026-10-28). No claim of official endorsement; council contact route is a labeled placeholder.
 - Lightweight: no images beyond tiny inline SVG icons, no external assets, no web fonts. Decoration is limited to the CSS vinta band and the small inline-SVG sail mark and P01 hero sail. The theme should add no more than about 3 KB gzipped CSS.

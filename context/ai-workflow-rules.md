@@ -25,6 +25,7 @@ Load only task-relevant context when possible.
 - Business rules belong in `src/domain/`. If a needed transition or rule is missing, add it there with tests; if adding it would change a rule stated in `project-overview.md` or `architecture-context.md`, stop and escalate instead.
 - Never add real people, contact details, credentials, partner names, council branding, or claims of endorsement, paid work, or certification. All data stays fictional and labeled.
 - Do not publish, deploy, or create hosting resources; publishing requires an explicit team decision.
+- The project is a long-term commitment, but the current phase is the approved browser-only prototype with fictional data and simulated behavior. Do not treat later-phase requirements in `project-overview.md` as authorization to add a backend, real authentication, real data collection, integrations, or production operations.
 
 ## Parallel Work
 

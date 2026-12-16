@@ -1,6 +1,6 @@
 # Project Agent Instructions
 
-This repository builds **Creative Connect Zamboanga**, a one-week, browser-only clickable prototype (fictional data, simulated access/offline/decisions). It uses the project context under `context/`.
+This repository builds **Creative Connect Zamboanga** (branded **JUNTO**), a long-term council onboarding, directory, and opportunity-referral product. The current phase is a browser-only clickable prototype using fictional data and simulated access/offline/decisions; later phases require explicit approval. It uses the project context under `context/`.
 
 Before substantial work, read the task-relevant project context.
 
@@ -20,6 +20,9 @@ Canonical files:
 
 - `context/ai-workflow-rules.md`
   Agent scope, parallel-work, and verification rules.
+
+- `context/development-pipeline.md`
+  CI gates, branch/change flow, review, verification, and release/phase rules.
 
 - `context/progress-tracker.md`
   Current implementation state.
