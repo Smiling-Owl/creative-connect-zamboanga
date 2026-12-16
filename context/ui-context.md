@@ -6,6 +6,17 @@ UI is central to this long-term product: the current prototype-phase deliverable
 
 A calm, trustworthy public service that helps people, not a marketing site or a marketplace. Plain language, honest about limits, never promising work or certification. Every screen answers "where am I, what is the status, what happens next?". In the current prototype phase, the product is visibly a prototype: a persistent but unobtrusive "Prototype · fictional data" marker in the product chrome. Removing that marker requires an approved later phase with real authentication, data handling, and operational controls.
 
+## Refurnish pass — 2026-12-16
+
+User-directed "refurnish the frontend" modernization, applied across all screens while keeping the JUNTO brand, Vinta palette, low-bandwidth limits, accessibility, and behavior:
+
+- Typography refined to a 16 px body, 14 px secondary, 18 px wordmark, 22 px section heading, and a tighter page-title/hero scale; system font stack only; no web-font download.
+- Cards now use a quiet 1 px border with low-spread soft elevation (`--shadow-card` / `--shadow-raised`), 20 px radius on desktop and 16 px on phones; bento tiles keep the palette tints.
+- Header and utility chrome refined: compact dashed demo-controls strip with an auto-fit open panel (max 48 rem), softer menu control, refined active nav pill, and a flex shell that keeps the footer at the bottom of short screens.
+- Controls refined: secondary buttons use a 1 px neutral border instead of a heavy dark outline, primary actions keep their 44/48 px tap targets and green/yellow fills, inputs gain hover/focus borders and subtle inset depth; notices gain a tone-coloured left accent.
+- Council overview keeps its borderless section wrapper with raised bento blocks; conflict, queue, table, and readback surfaces share the same border/elevation language.
+- Still no filters, backdrop blur, dark mode, external requests, or decorative gradients beyond the Vinta band/sail/hero. Text/UI contrast and reduced-motion rules remain unchanged.
+
 ## Visual Direction
 
 **Vinta theme — user-directed revision, 2026-10-28.** The team supplied a Zamboanga vinta-sail palette and asked for a modern, simple, low-bandwidth look drawn from the design philosophy of sites such as Apple, GOV.UK, Linear, and Stripe. This replaces the earlier "no official colors / no cultural motifs" rule for colour and motif only.
@@ -111,13 +122,13 @@ Reuse boundaries (APPROVED): R01/R02 serve both modes; C01 and F02 share timelin
 ## Typography
 
 - System font stack (no web-font download): `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif`.
-- Body 1.0625 rem (17 px) at line height 1.55; secondary text 0.9375 rem; never below 14 px, except short uppercase eyebrow labels and screen-ID chips (≥ 13 px, ≥ 4.5:1).
-- Headings 700 weight with slight negative tracking (about −0.01em) at large sizes. Page title `clamp(1.75rem, 1.2rem + 2.4vw, 2.5rem)`; section 1.5 rem; sub-section 1.1875 rem. Body 400.
+- Body 1 rem (16 px) at line height 1.6; secondary text 0.875 rem; never below 14 px, except short uppercase eyebrow labels and screen-ID chips (≥ 13 px, ≥ 4.5:1).
+- Headings 700 weight with slight negative tracking (about −0.025em; display −0.035em) at large sizes. Page title `clamp(1.9rem, 1.35rem + 2.2vw, 2.75rem)`; section 1.375 rem; sub-section 1.125 rem. Body 400.
 - Short headings and one supporting sentence; sentence case labels; tabular figures in tables and counts. Council figures may use large numerals (about 2 rem) with small labels.
 
 ## Spacing
 
-4 px base; scale 4 · 8 · 12 · 16 · 24 · 32 · 48 · 72. Page gutter 16 px on mobile, 24 px on tablet+. Section gaps 32 px on mobile, 48 px on desktop. Form fields separated by 16–24 px; related controls grouped with 8 px.
+4 px base; scale 4 · 8 · 12 · 16 · 24 · 32 · 48 · 72. Page gutter 16 px on mobile, 24 px on tablet+. Section gaps 32 px on mobile, 48 px on desktop. Card padding is 24 px on desktop and 16 px on phones. Form fields separated by 16–24 px; related controls grouped with 8 px.
 
 ## Design Tokens
 
@@ -137,13 +148,14 @@ Defined once as CSS custom properties in `src/styles/tokens.css`. Contrast stays
 | `--color-focus` | Focus ring | `#2B2E32` 3 px outline, 3 px offset, with a palette-yellow halo |
 | Status tones | Badge ink on tinted background | info `#0067B1` on `#E6F2FB` (5.16), success `#006B2A` on `#E6F3EB` (5.86), warning `#5C4400` on `#FFF4D6` (8.40), danger `#B83400` on `#FFEDE5` (5.24), neutral dark on grey |
 | `--color-demo` | Demo controls | distinct from the vinta palette (dashed outline) |
-| `--radius` / `--radius-lg` | Controls / cards (buttons are pills, `999px`) | `8px` / `16px` |
+| `--radius` / `--radius-lg` | Controls / cards (buttons are pills, `999px`) | `12px` / `20px` |
+| `--shadow-card` / `--shadow-raised` | Low-spread soft elevation for cards and raised surfaces (no filters/backdrop blur) | subtle neutral shadows |
 | `--space-1…8` | Spacing scale | 4…72 px |
 | `--tap-min` | Minimum target | `44px` |
 
 Palette contrast reference: orange `#FE4800` 3.22:1 and blue `#007ED5` 4.00:1 on `#F8F8F8` (large text/UI only); green `#008735` 4.38:1 (use the text-safe `#008434`); yellow `#FEBA00` 1.62:1 (never text on light; dark text on yellow is 7.95:1).
 
-Surfaces are flat: 1 px dividers, no blur shadows or filters. No dark mode in the current prototype phase; colors must not depend on OS theme (`color-scheme: light`).
+Surfaces use quiet 1 px borders and low-spread soft shadows; no filters or backdrop blur. No dark mode in the current prototype phase; colors must not depend on OS theme (`color-scheme: light`).
 
 ## Status Vocabulary
 

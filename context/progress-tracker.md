@@ -2,6 +2,13 @@
 
 Last updated: 2026-12-16.
 
+## Governance and frontend refurnish — 2026-12-16
+
+- Merged PR #2 (`25983f9`) and PR #3 (`45600f4`) into `main`.
+- Enabled `main` branch protection: required checks `Typecheck, lint, unit tests, build` and `Browser journeys and accessibility`, strict up-to-date branches, PR required (0 required approvals for sole-maintainer merges), linear history, no force pushes/deletions, conversation resolution, admins enforced.
+- Refurnished the frontend across all screens: refined tokens (16 px body, tighter type scale, new radii/surface/soft-shadow tokens), quieter card borders and elevation, softer secondary buttons and inputs, tone-accented notices, compact modern demo-controls panel, app shell sticky footer, borderless council overview wrapper with raised bento blocks, and filter/action layout polish. No markup, route, copy, label, domain-rule, or component-behavior changes.
+- Verification: typecheck, lint, 206 unit tests, production build (CSS 6.62 KB gzip; JS 134.82 KB gzip), 82/82 Playwright browser/accessibility tests; visual screenshots checked at desktop and 360 px mobile. No external requests, fonts, filters, or backdrop blur added.
+
 ## Architecture guards — 2026-12-16
 
 - Added `src/test/architecture.test.ts` (4 tests) guarding domain purity (no React/storage/browser globals, no `Date.now`/`Math.random`, local-only imports), state dependency direction, view access through the demo store rather than persistence, and route-ID dispatch coverage against `routes.ts`.
