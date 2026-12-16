@@ -1,6 +1,8 @@
 name: Debug overflow
 
 on:
+  push:
+    branches: [feature/context-pipeline-refactor]
   workflow_dispatch:
 
 jobs:
