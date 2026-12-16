@@ -29,8 +29,17 @@ import { currentWindow, figure, totalFigure } from './overviewText';
 const RECORD_ORDER = ['verified', 'changes_requested', 'declined', 'under_review', 'received'] as const;
 const OPPORTUNITY_ORDER: OpportunityState[] = ['draft', 'published', 'closed', 'cancelled'];
 const REFERRAL_ORDER: ReferralState[] = [
-  'interest', 'under_review', 'offered', 'not_selected', 'accepted', 'declined',
-  'confirmed', 'completed', 'did_not_attend', 'awaiting_follow_up', 'cancelled',
+  'interest',
+  'under_review',
+  'offered',
+  'not_selected',
+  'accepted',
+  'declined',
+  'confirmed',
+  'completed',
+  'did_not_attend',
+  'awaiting_follow_up',
+  'cancelled',
 ];
 const EXCEPTION_ORDER = ['not_selected', 'declined', 'cancelled', 'did_not_attend', 'awaiting_follow_up'] as const;
 
@@ -45,7 +54,7 @@ function FigureText({ text }: { text: string }) {
   if (!match) return <>{text}</>;
   return (
     <>
-      <span className="figure-value">{match[1]}</span>{" "}
+      <span className="figure-value">{match[1]}</span>{' '}
       <span className="figure-label">{(match[2] ?? '').trimStart()}</span>
     </>
   );
@@ -65,7 +74,9 @@ function FigureTable({ caption, rows }: { caption: string; rows: Row[] }) {
         {rows.map((row) => (
           <tr key={row.label}>
             <th scope="row">{row.label}</th>
-            <td><FigureText text={row.text} /></td>
+            <td>
+              <FigureText text={row.text} />
+            </td>
           </tr>
         ))}
       </tbody>
@@ -84,62 +95,208 @@ export function CouncilOverviewPanel() {
   const cumulative = referrals.cumulative;
 
   const pendingRows: Row[] = [
-    { label: PENDING_LABEL.new, text: figure({ count: pending.new, base: receivedBase, noun: 'received records', window: combined, empty: NO_RECORDS_YET }) },
-    { label: PENDING_LABEL.resubmitted, text: figure({ count: pending.resubmitted, base: receivedBase, noun: 'received records', window: combined, empty: NO_RECORDS_YET }) },
-    { label: PENDING_LABEL.underReview, text: figure({ count: pending.underReview, base: receivedBase, noun: 'received records', window: combined, empty: NO_RECORDS_YET }) },
-    { label: PENDING_LABEL.profileUpdates, text: figure({ count: pending.profileUpdates, base: receivedBase, noun: 'received records', window: combined, empty: NO_RECORDS_YET }) },
-    { label: PENDING_LABEL.openCases, text: totalFigure({ count: pending.openCases, noun: 'open cases', window: current }) },
-    { label: PENDING_LABEL.overdue, text: figure({ count: pending.overdue, base: receivedBase, noun: 'received records', window: combined, empty: NO_RECORDS_YET }) },
+    {
+      label: PENDING_LABEL.new,
+      text: figure({
+        count: pending.new,
+        base: receivedBase,
+        noun: 'received records',
+        window: combined,
+        empty: NO_RECORDS_YET,
+      }),
+    },
+    {
+      label: PENDING_LABEL.resubmitted,
+      text: figure({
+        count: pending.resubmitted,
+        base: receivedBase,
+        noun: 'received records',
+        window: combined,
+        empty: NO_RECORDS_YET,
+      }),
+    },
+    {
+      label: PENDING_LABEL.underReview,
+      text: figure({
+        count: pending.underReview,
+        base: receivedBase,
+        noun: 'received records',
+        window: combined,
+        empty: NO_RECORDS_YET,
+      }),
+    },
+    {
+      label: PENDING_LABEL.profileUpdates,
+      text: figure({
+        count: pending.profileUpdates,
+        base: receivedBase,
+        noun: 'received records',
+        window: combined,
+        empty: NO_RECORDS_YET,
+      }),
+    },
+    {
+      label: PENDING_LABEL.openCases,
+      text: totalFigure({ count: pending.openCases, noun: 'open cases', window: current }),
+    },
+    {
+      label: PENDING_LABEL.overdue,
+      text: figure({
+        count: pending.overdue,
+        base: receivedBase,
+        noun: 'received records',
+        window: combined,
+        empty: NO_RECORDS_YET,
+      }),
+    },
   ];
 
   const recordRows: Row[] = RECORD_ORDER.map((recordState) => ({
     label: councilApplicationLabel(recordState),
-    text: figure({ count: overview.recordsByState[recordState], base: receivedBase, noun: 'received records', window: combined, empty: NO_RECORDS_YET }),
+    text: figure({
+      count: overview.recordsByState[recordState],
+      base: receivedBase,
+      noun: 'received records',
+      window: combined,
+      empty: NO_RECORDS_YET,
+    }),
   }));
 
   const listingRows: Row[] = [
-    { label: LISTING_LABEL.listed.label, text: figure({ count: counts.listed, base: counts.verified, noun: 'verified members', window: current, empty: NO_RECORDS_YET }) },
-    { label: LISTING_LABEL.not_listed.label, text: figure({ count: counts.verifiedNotListed, base: counts.verified, noun: 'verified members', window: current, empty: NO_RECORDS_YET }) },
+    {
+      label: LISTING_LABEL.listed.label,
+      text: figure({
+        count: counts.listed,
+        base: counts.verified,
+        noun: 'verified members',
+        window: current,
+        empty: NO_RECORDS_YET,
+      }),
+    },
+    {
+      label: LISTING_LABEL.not_listed.label,
+      text: figure({
+        count: counts.verifiedNotListed,
+        base: counts.verified,
+        noun: 'verified members',
+        window: current,
+        empty: NO_RECORDS_YET,
+      }),
+    },
   ];
 
   const opportunityRows: Row[] = OPPORTUNITY_ORDER.map((opportunityState) => ({
     label: OPPORTUNITY_LABEL[opportunityState].label,
-    text: figure({ count: counts.opportunities[opportunityState], base: opportunityBase, noun: 'opportunities', window: current, empty: NO_OPPORTUNITIES_YET }),
+    text: figure({
+      count: counts.opportunities[opportunityState],
+      base: opportunityBase,
+      noun: 'opportunities',
+      window: current,
+      empty: NO_OPPORTUNITIES_YET,
+    }),
   }));
 
   const currentReferralRows: Row[] = REFERRAL_ORDER.map((referralState) => ({
     label: councilReferralLabel(referralState),
-    text: figure({ count: referrals.current[referralState], base: referralBase, noun: 'referrals', window: current, empty: NO_REFERRALS_YET }),
+    text: figure({
+      count: referrals.current[referralState],
+      base: referralBase,
+      noun: 'referrals',
+      window: current,
+      empty: NO_REFERRALS_YET,
+    }),
   }));
 
   const funnelRows: Row[] = [
-    { label: FUNNEL_STAGE_LABEL.initiated, text: totalFigure({ count: cumulative.initiated, noun: 'referrals started', window: SINCE_DEMO_START }) },
-    { label: FUNNEL_STAGE_LABEL.offered, text: figure({ count: cumulative.offered, base: cumulative.initiated, noun: 'referrals started', window: cumulativeWindow, empty: NO_REFERRALS_YET }) },
-    { label: FUNNEL_STAGE_LABEL.accepted, text: figure({ count: cumulative.accepted, base: cumulative.initiated, noun: 'referrals started', window: cumulativeWindow, empty: NO_REFERRALS_YET }) },
-    { label: FUNNEL_STAGE_LABEL.confirmed, text: figure({ count: cumulative.confirmed, base: cumulative.initiated, noun: 'referrals started', window: cumulativeWindow, empty: NO_REFERRALS_YET }) },
-    { label: FUNNEL_STAGE_LABEL.attended, text: figure({ count: cumulative.attended, base: cumulative.initiated, noun: 'referrals started', window: cumulativeWindow, empty: NO_REFERRALS_YET }) },
+    {
+      label: FUNNEL_STAGE_LABEL.initiated,
+      text: totalFigure({ count: cumulative.initiated, noun: 'referrals started', window: SINCE_DEMO_START }),
+    },
+    {
+      label: FUNNEL_STAGE_LABEL.offered,
+      text: figure({
+        count: cumulative.offered,
+        base: cumulative.initiated,
+        noun: 'referrals started',
+        window: cumulativeWindow,
+        empty: NO_REFERRALS_YET,
+      }),
+    },
+    {
+      label: FUNNEL_STAGE_LABEL.accepted,
+      text: figure({
+        count: cumulative.accepted,
+        base: cumulative.initiated,
+        noun: 'referrals started',
+        window: cumulativeWindow,
+        empty: NO_REFERRALS_YET,
+      }),
+    },
+    {
+      label: FUNNEL_STAGE_LABEL.confirmed,
+      text: figure({
+        count: cumulative.confirmed,
+        base: cumulative.initiated,
+        noun: 'referrals started',
+        window: cumulativeWindow,
+        empty: NO_REFERRALS_YET,
+      }),
+    },
+    {
+      label: FUNNEL_STAGE_LABEL.attended,
+      text: figure({
+        count: cumulative.attended,
+        base: cumulative.initiated,
+        noun: 'referrals started',
+        window: cumulativeWindow,
+        empty: NO_REFERRALS_YET,
+      }),
+    },
   ];
 
   const exceptionRows: Row[] = EXCEPTION_ORDER.map((exception) => ({
     label: councilReferralLabel(exception),
-    text: figure({ count: referrals.exceptions[exception], base: referralBase, noun: 'referrals', window: current, empty: NO_REFERRALS_YET }),
+    text: figure({
+      count: referrals.exceptions[exception],
+      base: referralBase,
+      noun: 'referrals',
+      window: current,
+      empty: NO_REFERRALS_YET,
+    }),
   }));
 
   const siteRows: Row[] = overview.siteCoverage.map((row) => ({
-    label: row.key === 'self_service' ? SELF_SERVICE_SITE_LABEL : state.data.sites.find((site) => site.id === row.key)?.name ?? row.key,
-    text: figure({ count: row.count, base: row.base, noun: 'received records', window: SINCE_DEMO_START, empty: NO_RECORDS_YET }),
+    label:
+      row.key === 'self_service'
+        ? SELF_SERVICE_SITE_LABEL
+        : (state.data.sites.find((site) => site.id === row.key)?.name ?? row.key),
+    text: figure({
+      count: row.count,
+      base: row.base,
+      noun: 'received records',
+      window: SINCE_DEMO_START,
+      empty: NO_RECORDS_YET,
+    }),
   }));
 
   const sourceRows: Row[] = overview.sourceCoverage.map((row) => ({
     label: SOURCE_LABEL[row.key],
-    text: figure({ count: row.count, base: row.base, noun: 'received records', window: SINCE_DEMO_START, empty: NO_RECORDS_YET }),
+    text: figure({
+      count: row.count,
+      base: row.base,
+      noun: 'received records',
+      window: SINCE_DEMO_START,
+      empty: NO_RECORDS_YET,
+    }),
   }));
 
   return (
     <>
       <section className="public-card overview-panel" aria-labelledby="overview-heading">
         <h2 id="overview-heading">Council overview</h2>
-        <p className="synthetic-label"><strong>{SYNTHETIC_DATA_LABEL}</strong></p>
+        <p className="synthetic-label">
+          <strong>{SYNTHETIC_DATA_LABEL}</strong>
+        </p>
         <p>{NOT_RECEIVED_NOTE}</p>
         <p>{NOT_EVIDENCE_NOTE}</p>
         <div className="overview-grid">

@@ -19,7 +19,13 @@ export function Button({
   'aria-pressed'?: boolean;
 }) {
   return (
-    <button type={type} className={`btn btn-${variant}`} onClick={onClick} disabled={disabled} aria-pressed={ariaPressed}>
+    <button
+      type={type}
+      className={`btn btn-${variant}`}
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={ariaPressed}
+    >
       {children}
     </button>
   );
@@ -49,7 +55,11 @@ export function PageHeader({ id, title, lead }: { id: string; title: string; lea
 }
 
 export function Simulated({ children }: { children: ReactNode }) {
-  return <p className="simulated" role="note">Simulated. {children}</p>;
+  return (
+    <p className="simulated" role="note">
+      Simulated. {children}
+    </p>
+  );
 }
 
 export function AccessDenied({ title }: { title: string }) {
@@ -57,14 +67,15 @@ export function AccessDenied({ title }: { title: string }) {
     <section aria-labelledby="access-denied-title">
       <h2 id="access-denied-title">This view is not available in the current role</h2>
       <p>
-        {title} is for a different role. Switch the persona in the demo controls to open it. Role
-        switching is a demo control, not real security.
+        {title} is for a different role. Switch the persona in the demo controls to open it. Role switching is a demo
+        control, not real security.
       </p>
     </section>
   );
 }
 
-const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
+const FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
 
 /** Modal confirmation. Focus moves in, Tab stays inside, Escape cancels, and focus returns on close. */
 export function ConfirmDialog({
@@ -118,7 +129,14 @@ export function ConfirmDialog({
   if (!open) return null;
   return (
     <div className="dialog-backdrop">
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message" className="dialog">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="confirm-title"
+        aria-describedby="confirm-message"
+        className="dialog"
+      >
         <h2 id="confirm-title">{title}</h2>
         <p id="confirm-message">{message}</p>
         <div className="dialog-actions">

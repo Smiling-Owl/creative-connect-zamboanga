@@ -2,6 +2,13 @@
 
 Last updated: 2026-12-16.
 
+## Refactor hardening — 2026-12-16
+
+- Added `src/state/store.test.tsx` (10 tests) covering deterministic demo time, provider baseline, successful/failed `run` behavior, clock advance, `failNextSend` consumption, persona/settings/access/intake UI updates, localStorage persistence, stored-data notice dismissal, reset baseline, and missing-provider error.
+- Extracted coordinator conflict-diff logic into `src/views/coordinator/conflictDiff.ts` with tests for follow-up/evidence text, changed-field detection, and matching records.
+- Formatted the screen/component TSX files for readability (print width 120, single quotes, trailing commas) without changing behavior, labels, routes, or styling.
+- Verification: typecheck, lint, 202 unit tests, production build, 82/82 Playwright browser/accessibility tests, `git diff --check`.
+
 ## Prototype screen refactor — 2026-12-16
 
 Behavior-preserving refactor of the current prototype screens and helpers:
