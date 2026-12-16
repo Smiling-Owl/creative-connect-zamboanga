@@ -11,6 +11,7 @@ Behavior-preserving refactor of the current prototype screens and helpers:
 - Split screen modules: `views/public/` (Welcome, Directory, PublicProfile, Opportunities/OpportunityPage, OpportunityDetail, Guidance, Access, Recovery, public copy); `views/intake/` (IntakeForm, IntakeReview, CreativeHome, helpers, referral view); `views/coordinator/` (CoordinatorWorkspace, QueueCard/ConflictDiff, AssistedRecord); `views/council/` (CouncilView, CouncilQueue, CouncilRecord, CreativeProfileView, OpportunityManagement, OpportunityEditor, ReferralTracker, caseLabel, opportunity editor helpers). Old plural screen files remain thin re-exports.
 - Extracted `opportunityFieldTarget` for opportunity validation focus mapping and added tests; added intake-helper tests; fixed a duplicate `useDemo()` call in `CreativeReferralView`.
 - Verification: typecheck, lint, 189 unit tests, production build, and 82/82 Playwright browser/accessibility tests pass; `git diff --check` clean. No route, label, accessible-name, domain-rule, or visual changes. Chromium was installed locally for the browser suite.
+- CI follow-up (same branch): Ubuntu/Chromium font metrics made the non-wrapping prototype marker 2px wider than the 320px viewport. The marker now allows wrapping and is capped at 100% on narrow screens; verified on GitHub Actions.
 
 ## Development pipeline — 2026-12-16
 

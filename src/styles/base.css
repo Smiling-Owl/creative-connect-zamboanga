@@ -236,6 +236,7 @@ a {
 .prototype-marker {
   order: 3;
   display: inline-block;
+  max-width: 100%;
   margin-left: 0;
   padding: 0 var(--space-2);
   border: 1px dashed var(--color-demo);
@@ -244,7 +245,8 @@ a {
   font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.6;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* Phone menu: a 44px pill with a CSS three-bar icon. The nav stays hidden (no focusable links) until the menu is opened. */
