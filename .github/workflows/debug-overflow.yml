@@ -1,0 +1,46 @@
+name: Debug overflow
+
+on:
+  workflow_dispatch:
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Inspect overflow at 320px
+        run: |
+          npx vite preview --port 4173 --strictPort > /tmp/preview.log 2>&1 &
+          sleep 2
+          node --input-type=module - <<'JS'
+          import { chromium } from '@playwright/test';
+          const browser = await chromium.launch();
+          const page = await browser.newPage({ viewport: { width: 320, height: 800 } });
+          await page.goto('http://localhost:4173/');
+          const info = await page.evaluate(() => {
+            const vw = window.innerWidth;
+            const map = (el) => {
+              const r = el.getBoundingClientRect();
+              return { tag: el.tagName, cls: el.className?.toString?.() ?? '', id: el.id, text: (el.textContent ?? '').replace(/\s+/g, ' ').slice(0, 60), left: r.left, right: r.right, width: r.width, sw: el.scrollWidth, cw: el.clientWidth, display: getComputedStyle(el).display, pos: getComputedStyle(el).position, overflow: getComputedStyle(el).overflowX };
+            };
+            const all = [...document.querySelectorAll('*')].map(map);
+            return {
+              vw,
+              htmlSW: document.documentElement.scrollWidth,
+              bodySW: document.body.scrollWidth,
+              htmlCW: document.documentElement.clientWidth,
+              bodyCW: document.body.clientWidth,
+              wide: all.filter((x) => x.right > vw + 0.01 || x.left < -0.01).sort((a, b) => b.right - a.right),
+              scrollers: all.filter((x) => x.sw > x.cw + 0 || x.right > vw - 4).sort((a, b) => b.right - a.right).slice(0, 40),
+            };
+          });
+          console.log(JSON.stringify(info, null, 2));
+          await browser.close();
+          JS
