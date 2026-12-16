@@ -63,9 +63,18 @@ export function Layout() {
       <header className="site-header" ref={header}>
         <div className="wordmark">
           <a href="#/">
-            <img className="brand-logo" src="./junto-logo-512.png" alt="JUNTO" width={54} height={36} decoding="async" />
+            <img
+              className="brand-logo"
+              src="./junto-logo-512.png"
+              alt="JUNTO"
+              width={54}
+              height={36}
+              decoding="async"
+            />
             {/* Visible wordmark. Hidden from assistive tech so the link's name is the img alt, not "JUNTO JUNTO". */}
-            <span className="brand-name" aria-hidden="true">JUNTO</span>
+            <span className="brand-name" aria-hidden="true">
+              JUNTO
+            </span>
           </a>
           <span>Proposed service concept for the Zamboanga City Creative Council — not an official council site</span>
           <span className="prototype-marker">Prototype · fictional · this browser only</span>
@@ -86,9 +95,19 @@ export function Layout() {
               const active = isNavItemActive(actor.role, item.to, location.pathname, location.search);
               return (
                 <li key={item.to}>
-                  {active === undefined
-                    ? <NavLink to={item.to} className={({ isActive }) => (isActive ? 'nav-link is-active' : 'nav-link')}>{item.label}</NavLink>
-                    : <Link to={item.to} className={active ? 'nav-link is-active' : 'nav-link'} aria-current={active ? 'page' : undefined}>{item.label}</Link>}
+                  {active === undefined ? (
+                    <NavLink to={item.to} className={({ isActive }) => (isActive ? 'nav-link is-active' : 'nav-link')}>
+                      {item.label}
+                    </NavLink>
+                  ) : (
+                    <Link
+                      to={item.to}
+                      className={active ? 'nav-link is-active' : 'nav-link'}
+                      aria-current={active ? 'page' : undefined}
+                    >
+                      {item.label}
+                    </Link>
+                  )}
                 </li>
               );
             })}
@@ -112,7 +131,8 @@ export function Layout() {
         <Outlet />
       </main>
       <footer className="site-footer">
-        Use fictional details only. Changes stay in this browser. No account credentials are checked and no messages are sent.
+        Use fictional details only. Changes stay in this browser. No account credentials are checked and no messages are
+        sent.
       </footer>
     </div>
   );
