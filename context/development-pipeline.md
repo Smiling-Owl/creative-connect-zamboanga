@@ -20,7 +20,7 @@ CI is a required verification layer, not a replacement for human review, accepta
 5. Merge only when CI is green, review is complete, and the orchestrator/authorized owner approves the merge. Workers do not merge independently.
 6. Record material state and handoffs in `context/progress-tracker.md` as directed by the orchestrator; avoid concurrent edits to it.
 
-Repository maintainers should configure `main` branch protection to require the CI jobs and pull-request review once the repository settings are reviewed. This document does not claim those settings are already enabled.
+`main` branch protection is enabled (2026-12-16): both CI checks are required with strict up-to-date branches, pull requests are required with 0 required approvals (so a sole maintainer can merge after checks while still requiring a PR), linear history is required, force pushes and deletions are disabled, conversation resolution is required, and admins are enforced.
 
 ## Verification Expectations
 
