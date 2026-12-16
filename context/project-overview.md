@@ -1,14 +1,20 @@
 # Project Overview
 
-Working product name: **Creative Connect Zamboanga**. Prepared 2026-10-23 from the team's planning materials (see Source Provenance). This file is the canonical product brief for the first release; it contains no implementation progress.
+Working product name: **Creative Connect Zamboanga** (branded **JUNTO** in the current prototype). Prepared 2026-10-23 from the team's planning materials (see Source Provenance); reframed 2026-12-16 as a long-term product commitment, not a one-week or MVP-only effort. This file is the canonical product brief and contains no implementation progress.
+
+## Phase framing
+
+Creative Connect Zamboanga is a long-term product for the Zamboanga City Creative Council (ZCCC) and the creatives it serves. It is not defined by the original ideathon deadline or by a minimum viable feature set. The initial one-week ideathon prototype is now the **current prototype phase**: a browser-only, fictional-data, simulated-state demonstration used to explain and test the product with the council and other stakeholders. Later phases may move capabilities through production pilot readiness and ongoing operations, but each phase requires explicit team and, where relevant, council approval before its scope, architecture, or data practices change. This brief carries requirements forward from the original challenge; it does not by itself authorize production code, a backend, real data, or external integrations.
 
 Decision markers used throughout: **CONFIRMED** (stated in the client brief or approved by the team), **PROPOSED** (recommended, not yet approved by the team or council), **OPEN** (unresolved; see the list at the end).
 
 ## Goal
 
-Build, in about one week, a coherent, demonstrable **browser-based clickable prototype** (CONFIRMED) of a council onboarding, directory, and opportunity-referral service for the Zamboanga City Creative Council (ZCCC) reverse-pitch ideathon challenge. It must make the journey "disconnected creative → assisted registration → council review → private or public profile → support referral → documented outcome" understandable to ideathon judges and potential council users, without explanatory intervention from the developer.
+Build and evolve a council onboarding, directory, and opportunity-referral service for the Zamboanga City Creative Council (ZCCC). The project is a long-term commitment to a useful public service, with phased delivery rather than a one-week deadline or an MVP finish line.
 
-The prototype uses fictional data and in-browser demo state. It does not collect real data, process credentials, send messages, connect to council systems, or establish partners.
+The current prototype phase delivers a coherent, demonstrable **browser-based clickable prototype** (CONFIRMED) of that service, originally created for the ZCCC reverse-pitch ideathon challenge. It must make the journey "disconnected creative → assisted registration → council review → private or public profile → support referral → documented outcome" understandable to reviewers and potential council users without explanatory intervention from the developer, and remain a sound basis for later product phases.
+
+The current prototype phase uses fictional data and in-browser demo state. It does not collect real data, process credentials, send messages, connect to council systems, or establish partners. Transition beyond this phase requires approved scope, production architecture, and council governance for real data and operations.
 
 ## Problem Being Solved
 
@@ -26,7 +32,7 @@ Location terminology: the UI calls the existing broad-area field **General locat
 
 ## Users / Actors
 
-| User | Prototype capabilities | Permission boundary to demonstrate |
+| User | Current-phase capabilities | Permission boundary to demonstrate |
 |---|---|---|
 | Guest / studio / opportunity provider | Read program and guidance, browse directory and opportunities, view details, see council contact route | Approved public information only; never private contact, evidence, application, or internal records |
 | Creative | Register, track review, correct information, manage visibility, express interest / respond to referrals, view outcome | Own profile, own application, own referrals |
@@ -55,7 +61,7 @@ Functional requirements (CONFIRMED unless marked):
 12. **Referrals** — at most one active referral per creative/opportunity; expression of interest or council invitation; manual suitability review; offer; accept/decline; capacity confirmation; practical instructions; cancellation states. No overbooking, no duplicate interest.
 13. **Outcomes** — distinguish accepted, confirmed, attended/completed, did not attend, cancelled, and awaiting follow-up. Creatives can request correction. Never label workshop attendance as paid work or income.
 14. **Workspaces** — creatives see their next action; coordinators see assigned cases and queue; council sees pending cases, records, opportunities, referrals, and basic coverage/funnel counts. Notifications are in-app examples only; no SMS/email/Messenger delivery is implied.
-15. **Reporting** — illustrative onboarding, verification, and referral counts with consistent denominators, labeled synthetic. CSV export is optional for this release (PROPOSED: omit unless time remains); authorized export is a future MVP requirement.
+15. **Reporting** — illustrative onboarding, verification, and referral counts with consistent denominators, labeled synthetic. CSV export is optional in the current prototype phase (PROPOSED: omit unless time remains); authorized export is a planned later-phase requirement.
 
 ### Screen coverage (CONFIRMED)
 
@@ -70,9 +76,11 @@ Twenty planned views (variants allowed, not 20 unrelated templates); IDs are ret
 | F01–F02 | Coordinator workspace/queue; assisted record/follow-up |
 | M01–M05 | Council overview/review queue; application review; opportunity management; opportunity editor/preview; referral tracker/outcome detail |
 
-Interactive depth priority (CONFIRMED): intake, correction/review, private vs public profile, offline simulation, referral-to-outcome. Guidance, reports, and access/recovery are representative and clearly simulated. No dead-end controls: every control performs its local action or is explicitly marked unavailable in the prototype.
+Interactive depth priority for the current prototype phase (CONFIRMED): intake, correction/review, private vs public profile, offline simulation, referral-to-outcome. Guidance, reports, and access/recovery are representative and clearly simulated. No dead-end controls: every control performs its local action or is explicitly marked unavailable in the current prototype.
 
 ## Major Features
+
+The following capabilities define the current prototype phase and remain the product baseline for later phases:
 
 1. Demo shell: role-aware navigation, demo controls (role switch, connectivity, reset), persistent fictional demo state.
 2. Public discovery: welcome, directory, public profile, opportunities, guidance.
@@ -124,25 +132,22 @@ PROPOSED rule details (pending team approval; implementers follow them unless ch
 
 ## Non-Goals
 
-Out of scope for this release (CONFIRMED): artisan e-commerce or CIIC provenance certification, payments/escrow, marketplace checkout, direct chat, buyer/provider accounts, AI matching or ranking, social feed, automated legal/IP certification, native apps, high-resolution portfolio hosting, complex analytics, live government-system integrations, automated messaging, production data collection, a production backend/database, and real authentication.
+Not in the current prototype phase (CONFIRMED): artisan e-commerce or CIIC provenance certification, payments/escrow, marketplace checkout, direct chat, buyer/provider accounts, AI matching or ranking, social feed, automated legal/IP certification, native apps, high-resolution portfolio hosting, complex analytics, live government-system integrations, automated messaging, production data collection, a production backend/database, and real authentication.
 
-Do not import requirements from the CIIC (Zamboanga del Norte artisan commerce), tourism, water-delivery, or healthcare challenges in the research workspace. Do not choose a production schema/provider or start a real-data pilot because future requirements are listed here.
+These are deferred, not permanent exclusions: moving any of them into a later phase requires explicit team and, where relevant, council approval, with suitable architecture, privacy, and operational safeguards. Do not import requirements from the CIIC (Zamboanga del Norte artisan commerce), tourism, water-delivery, or healthcare challenges in the research workspace. Do not choose a production schema/provider or start a real-data pilot because future requirements are listed here.
 
 Do not add a deck, video, translations, or published hosting automatically; those are separate team decisions.
 
 ## Constraints
 
-- **Time** (CONFIRMED): about one week. Recommended sequence (not a staffing estimate; reduce supporting-view depth before cutting the core journey):
+- **Delivery** (CONFIRMED): long-term, phased product commitment rather than a one-week or MVP deadline. The original one-week ideathon prototype is complete as a historical milestone; future work is prioritized by product value, council readiness, and the phase gates below (PROPOSED sequencing). A phase may proceed only when its scope, risks, ownership, and approvals are explicit; supporting features may be deepened or added over time rather than being permanently capped at demo depth.
 
-| Day | Focus | Exit condition |
+| Phase | Focus | Exit condition |
 |---|---|---|
-| 1 | Scope, flows, fictional fixtures, wireframes | Main journey and branches mapped; open decisions documented |
-| 2 | Shared design and public/access/intake views | Responsive base and usable registration path |
-| 3 | Creative workspace and council review | Submission, correction and verification journey works |
-| 4 | Coordinator workspace and offline simulation | Assisted entry and retry/receipt states work coherently |
-| 5 | Directory, opportunities and referrals | Both demo stories complete through outcome |
-| 6 | User feedback if available; functional/accessibility/responsive checks | Material defects fixed; data and status agree |
-| 7 | Rehearsal, freeze, packaging and fallback | Repeatable presentation with known limits and reset |
+| Current prototype phase | Browser-only, fictional-data prototype of the core journeys and exception paths | Existing Definition of Done below is met and the prototype remains truthful about its simulated limits; CI gates in `development-pipeline.md` are green |
+| Pilot readiness (future) | Production controls, governance, and council decisions listed under Future Operational Requirements | Approved scope and architecture, named owners, privacy/security/operations controls verified, and real-data authority confirmed |
+| Operational pilot (future) | Real onboarding and referral operations with the council and community hubs | Approved pilot measures are baselined and reported, with support and maintenance ownership in place |
+| Ongoing product | Continued stewardship, maintenance, and approved evolution | Sustained ownership, funding, governance, and a reviewed roadmap |
 
 - **Truthfulness:** no fabricated real credentials, messages, personal records, partner commitments, or economic outcomes. Label demo metrics synthetic. Participant feedback, if gathered, is labeled with its sample size and limits.
 - **Identity:** represent a *proposed* council service; no implied official endorsement and no unapproved council branding (logos, seals). Use the working name.
@@ -151,7 +156,7 @@ Do not add a deck, video, translations, or published hosting automatically; thos
 
 ## Integrations
 
-None for this release. No external APIs, analytics, messaging, maps, fonts, or CDNs are required. Guidance cards may *name* a public authority as where authoritative information lives (PROPOSED; see Open Questions), but the prototype does not fetch or reproduce third-party content.
+None in the current prototype phase. No external APIs, analytics, messaging, maps, fonts, or CDNs are required. Guidance cards may *name* a public authority as where authoritative information lives (PROPOSED; see Open Questions), but the prototype does not fetch or reproduce third-party content. Integrations for later phases require explicit approval and the relevant privacy, security, and operational review.
 
 ## Non-Functional Requirements
 
@@ -160,17 +165,17 @@ None for this release. No external APIs, analytics, messaging, maps, fonts, or C
 - Lightweight: no unnecessary media, no web-font download, no decorative motion; respect reduced-motion. Low connectivity is shown through explicit simulation controls.
 - Frontend permission checks represent the boundaries only; the prototype must not claim they are real security.
 
-## Future Operational Requirements (retained, not in this release)
+## Future Operational Requirements (planned for later phases, not in the current prototype phase)
 
-Before any real deployment: server-side role and record permissions; secure account claiming; data minimization and council-approved privacy arrangements (Data Privacy Act); protected uploads; approved retention/correction/deletion; cultural/portfolio permission and takedown; audit trails; encrypted transport and secure device storage; safe offline retries/conflicts and device-loss response; backups with a restore check; monitored failures and support ownership; authorized CSV export. The prototype does not establish compliance or satisfy these controls.
+Before any real deployment: server-side role and record permissions; secure account claiming; data minimization and council-approved privacy arrangements (Data Privacy Act); protected uploads; approved retention/correction/deletion; cultural/portfolio permission and takedown; audit trails; encrypted transport and secure device storage; safe offline retries/conflicts and device-loss response; backups with a restore check; monitored failures and support ownership; authorized CSV export. The current prototype does not establish compliance or satisfy these controls; they are part of the long-term commitment, not discarded MVP shortcuts.
 
 Human commitments software cannot supply (to confirm with the council): one accountable product owner/data steward; verification rules and appeal authority; named site coordinators; actual opportunities and providers; staff time, devices and connectivity; data-sharing authority; hosting/support funding; maintenance and handover.
 
-Later pilot measures (not this release): onboarding completion, verified/current profiles, time/cost per review, active partner coverage, guidance usage, referrals, confirmations, completed support, and eventually evidenced paid engagements — with baselines and denominators. The official pilot target is 50–100 verified creatives/MSMEs across 3–5 barangays and at least two academic institutions in 6–12 months; the transcript's "5,200" is a transcription error and must not be used.
+Later pilot measures (not the current prototype phase): onboarding completion, verified/current profiles, time/cost per review, active partner coverage, guidance usage, referrals, confirmations, completed support, and eventually evidenced paid engagements — with baselines and denominators. The official pilot target is 50–100 verified creatives/MSMEs across 3–5 barangays and at least two academic institutions in 6–12 months; the transcript's "5,200" is a transcription error and must not be used.
 
 ## Definition of Done
 
-The release is done when all of the following are observed and documented in `progress-tracker.md`:
+The current prototype phase is done when all of the following are observed and documented in `progress-tracker.md` (later phases define their own acceptance criteria and gates):
 
 - Both demo stories complete without explanatory intervention from the developer.
 - Correction, decline, private visibility, duplicate warning, retry, capacity-full, and cancellation paths are understandable.
@@ -185,16 +190,16 @@ The release is done when all of the following are observed and documented in `pr
 
 ## Open Questions
 
-Team (do not block building; affect packaging and scope trimming):
+Team (do not block the current phase; affect next-phase planning and priorities):
 
-1. Exact event date, demo duration, and organizer requirements.
-2. Team size, skills, and ownership of features.
-3. Hosting/access method for judges and budget (blocks publishing only; local fallback is required regardless).
-4. Existing branding/assets, if any.
-5. Whether a deck or video is also required (not added automatically).
+1. Priority and timing of the next product phase beyond the current prototype, and any stakeholder review events.
+2. Team size, skills, and ownership of features across phases.
+3. Hosting/access method for reviewers and early users and budget (blocks publishing only; local fallback is required regardless).
+4. Branding/assets decisions for later phases beyond the current JUNTO prototype identity.
+5. Whether any deck, video, or other presentation collateral is required for specific stakeholders (not added automatically).
 6. Guidance content: may example cards name and link real public authorities (e.g., the IP office), or should all sources be placeholders?
 
-Council (prototype proceeds with explicit fictional assumptions):
+Council (the current prototype proceeds with explicit fictional assumptions; answers also shape later phases):
 
 7. Representative/user access for feedback.
 8. Actual pilot sites, coordinators, opportunities, and providers.
@@ -208,4 +213,4 @@ Council (prototype proceeds with explicit fictional assumptions):
 
 ## Source Provenance
 
-Precedence when sources conflict: (1) the team's latest explicit decisions, recorded in these context files; (2) the official client brief `Zamboanga City Creative Council.md`; (3) the presentation transcript (conflicts resolved against the brief); (4) `synthesized-notes.md`, `preliminary-notes.md`, `research.json` (analysis, last reviewed 2026-08-20, not independently current); (5) `IDEATHON CONCEPT AND JOURNEY.md` and `MVP USER FLOWS AND SCREENS.md` (proposed product and flow baseline); (6) `PROJECT BOOTSTRAP.md` (release framing). These live in the team's separate research workspace (`industries/creatives/` of the `hermosa` research repository), not in this repository; everything implementation needs has been carried into `context/`. An earlier exploratory nine-step browser walkthrough of the Mika story exists outside this repository; it is not a dependency or a code base to extend.
+Precedence when sources conflict: (1) the team's latest explicit decisions, recorded in these context files; (2) the official client brief `Zamboanga City Creative Council.md`; (3) the presentation transcript (conflicts resolved against the brief); (4) `synthesized-notes.md`, `preliminary-notes.md`, `research.json` (analysis, last reviewed 2026-08-20, not independently current); (5) `IDEATHON CONCEPT AND JOURNEY.md` and `MVP USER FLOWS AND SCREENS.md` (proposed product and flow baseline); (6) `PROJECT BOOTSTRAP.md` (historical one-week ideathon framing; superseded by the long-term framing above). These live in the team's separate research workspace (`industries/creatives/` of the `hermosa` research repository), not in this repository; everything implementation needs has been carried into `context/`. An earlier exploratory nine-step browser walkthrough of the Mika story exists outside this repository; it is not a dependency or a code base to extend.

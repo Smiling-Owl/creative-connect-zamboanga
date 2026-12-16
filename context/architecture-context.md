@@ -4,7 +4,9 @@ Decision markers: **APPROVED** (decided by the team), **PROPOSED** (recommended;
 
 ## Architecture Summary
 
-A single static, client-only single-page application. All "system" behavior — accounts, roles, the council's records, the coordinator's device queue, connectivity, review decisions, referrals — is simulated inside one in-browser demo store seeded from fictional fixtures. There is no server, database, API, or network dependency at runtime.
+Phase note (2026-12-16): the project is a long-term product, but this file describes the architecture of the **current prototype phase** only. Production architecture, backend services, real authentication, real data handling, and integrations are future-phase decisions requiring explicit approval and reconciliation of this document; they must not be assumed from the roadmap in `project-overview.md`.
+
+In the current prototype phase, the system is a single static, client-only single-page application. All "system" behavior — accounts, roles, the council's records, the coordinator's device queue, connectivity, review decisions, referrals — is simulated inside one in-browser demo store seeded from fictional fixtures. There is no server, database, API, or network dependency at runtime.
 
 ### Creative classification revision — 2026-10-27
 
@@ -13,7 +15,7 @@ A single static, client-only single-page application. All "system" behavior — 
 - The UI calls the existing `area` field **General location** and explains the intended geographic scope. Fictional location values and privacy boundaries remain intact.
 - Persisted shape uses schema version 4. Under the existing prototype compatibility policy, older saved demo envelopes restore baseline fixtures with a notice; no production-data migration is implied.
 
-### Remaining MVP decisions — 2026-10-27
+### Prototype-phase completion decisions — 2026-10-27 (originally labeled "Remaining MVP decisions")
 
 Features 05–09 are implemented and verified on branch `feature/mvp-completion` (2026-10-28). These decisions resolve differences between the feature text and existing rules without introducing a backend:
 
@@ -24,8 +26,8 @@ Features 05–09 are implemented and verified on branch `feature/mvp-completion`
 - Membership verification can be separate from approval of public content. An optional reason-bearing public-changes decision uses existing `updatePending`/`updateReason` and clears the approved public fingerprint. It preserves verified membership and requires explicit council approval of the corrected content. Private/not-yet-reviewed approval without a changes reason retains existing behavior.
 - Contact-only, interest, legal-name, and no-op edits preserve a pending public-content changes reason. Substantive edits can answer the reason but leave the pending-review flag until council approval; reverting content does not silently decide the review.
 - Council reporting is received-only. Device-only starts/submissions and private queue payloads remain coordinator-side. Reporting distinguishes current-state totals from cumulative referral stages evidenced by fixtures and audit history, with explicit bases and a synthetic-data window.
-- The local MVP fallback remains the static build served by `npm run preview`; no single-file distribution, hosting resource, or deployment is required for this scope.
-- The user confirmed that the ideathon will use another laptop/peer's computer. Development-workstation fallback evidence must be labeled as such; the presenter-laptop install/build/preview and non-builder rehearsal are an explicit handoff, not an inferred pass.
+- The local prototype fallback remains the static build served by `npm run preview`; no single-file distribution, hosting resource, or deployment is required for this phase.
+- The ideathon presentation used another laptop/peer's computer. Development-workstation fallback evidence must be labeled as such; presenter-laptop install/build/preview and non-builder rehearsal are an explicit handoff, not an inferred pass.
 
 ### Feature 08–09 implementation notes — 2026-10-28
 
@@ -73,7 +75,7 @@ Browser
 
 | Decision | Status |
 |---|---|
-| Browser-based clickable prototype; no production backend, database, real auth, messaging, or real personal-data collection | APPROVED (brief) |
+| Current prototype phase: browser-based clickable prototype; no production backend, database, real auth, messaging, or real personal-data collection | APPROVED (brief; remains current-phase boundary until a later phase is explicitly approved) |
 | Vite + React + TypeScript, static client-only SPA | APPROVED (team, 2026-10-23) |
 | In-memory demo store mirrored to `localStorage` on the presenting device, with a visible Reset that restores baseline fixtures | APPROVED (team, 2026-10-23) |
 | Git repository in this folder; worktree-isolated parallel work | APPROVED (team, 2026-10-23) |
@@ -82,7 +84,7 @@ Browser
 | Vitest for domain/unit tests; Playwright (Chromium) + `@axe-core/playwright` for journeys, accessibility, and viewport checks | PROPOSED |
 | ESLint (typescript-eslint, react-hooks) and `tsc --noEmit` | PROPOSED |
 | Node 22+ and npm (Node 24 / npm 12 present on the team machine) | PROPOSED |
-| Hosting provider for judges | OPEN |
+| Hosting provider for reviewers/early users (current phase) | OPEN |
 
 Exact library versions are chosen at foundation time (current stable releases) and pinned via `package-lock.json`. No other runtime dependencies without escalation.
 
@@ -247,8 +249,8 @@ None. The app makes **no network requests** after loading its own static assets:
 ## Deployment
 
 - Build output: static `dist/` folder (APPROVED that it is static). Works from any path thanks to hash routing and relative base (PROPOSED).
-- Local fallback is required: `npm run build` then `npm run preview` on the presenting laptop, verified before the event. An optional single-file build that opens directly from disk may be added during packaging if the team wants an offline file fallback (PROPOSED, decide in feature 09).
-- Public hosting (e.g., any static host): OPEN. Publishing requires a chosen host and explicit team authorization; it is not part of any feature spec's automatic scope.
+- Local fallback is required for the current prototype phase: `npm run build` then `npm run preview` on the presentation laptop, verified before any demo or stakeholder review. The optional single-file offline fallback was not adopted in the prototype phase; it may be reconsidered in a later phase.
+- Public hosting (e.g., any static host): OPEN. Publishing requires a chosen host and explicit team authorization; it is not part of any feature spec's automatic scope. Production hosting is a later-phase decision, not implied by the long-term product framing.
 
 ## Testing Strategy
 
@@ -276,10 +278,11 @@ None. The app makes **no network requests** after loading its own static assets:
 - **Single store over per-view state:** slightly more upfront modeling, but guarantees cross-role consistency, which is an acceptance criterion.
 - **Hash routing:** less pretty URLs, but zero host configuration and a working local fallback.
 - **No UI framework:** a few more hand-built components, but lighter pages, full control of focus/touch targets, and fewer dependencies.
+- **Prototype architecture is phase-scoped:** the client-only simulation keeps the current phase honest and low-cost, but is not the long-term production architecture. Moving to a backend, real authentication, real data, or integrations requires an approved phase and an update to this document.
 
 ## Open Architecture Questions
 
-1. Hosting/access method for judges (affects only packaging; static output works anywhere).
+1. Hosting/access method for reviewers and early users (affects only packaging in the current phase; static output works anywhere). Later phases need an approved production architecture.
 2. Whether a single-file offline fallback build is wanted (decide during feature 09).
 3. Whether cross-tab sync is worth adding (only if two-window presenting is planned).
 

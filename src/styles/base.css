@@ -527,13 +527,6 @@ main:has(.public-grid, .card-list, .coordinator-stack, .overview-panel, .record-
   color: var(--color-ink-muted);
 }
 
-.placeholder {
-  background: var(--color-surface);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4);
-  box-shadow: 0 0 0 1px var(--color-ring);
-}
-
 .coordinator-stack { display: grid; gap: var(--space-5); }
 .coordinator-summary, .coordinator-section-heading, .queue-title, .record-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .coordinator-summary { flex-wrap: wrap; background: var(--color-surface); border-radius: var(--radius-lg); padding: var(--space-4); box-shadow: 0 0 0 1px var(--color-ring); }
