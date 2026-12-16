@@ -2,6 +2,12 @@
 
 Last updated: 2026-12-16.
 
+## Architecture guards — 2026-12-16
+
+- Added `src/test/architecture.test.ts` (4 tests) guarding domain purity (no React/storage/browser globals, no `Date.now`/`Math.random`, local-only imports), state dependency direction, view access through the demo store rather than persistence, and route-ID dispatch coverage against `routes.ts`.
+- Updated GitHub Actions workflow to `actions/checkout@v7`, `actions/setup-node@v7`, and `actions/upload-artifact@v7` to remove the Node.js 20 deprecation warnings.
+- Verification: typecheck, lint, 206 unit tests, production browser suite via CI.
+
 ## Refactor hardening — 2026-12-16
 
 - Added `src/state/store.test.tsx` (10 tests) covering deterministic demo time, provider baseline, successful/failed `run` behavior, clock advance, `failNextSend` consumption, persona/settings/access/intake UI updates, localStorage persistence, stored-data notice dismissal, reset baseline, and missing-provider error.
