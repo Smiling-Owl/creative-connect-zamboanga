@@ -64,9 +64,7 @@ pub fn validate_intake(input: &IntakeInput<'_>) -> Result<ValidatedIntake, Strin
     let domain = input.domain.trim();
     let subsector = input.subsector.trim();
     if !is_valid_domain_and_subsector(domain, subsector) {
-        return Err(
-            "Choose a valid creative domain and matching sub-sector.".to_string(),
-        );
+        return Err("Choose a valid creative domain and matching sub-sector.".to_string());
     }
 
     let practice = input.practice.trim();
@@ -108,16 +106,12 @@ pub fn validate_intake(input: &IntakeInput<'_>) -> Result<ValidatedIntake, Strin
     for (idx, item) in input.evidence_items.iter().enumerate() {
         let kind = item.kind.trim();
         if !VALID_EVIDENCE_KINDS.contains(&kind) {
-            return Err(
-                "Evidence kind must be link, sample, or assisted_description.".to_string(),
-            );
+            return Err("Evidence kind must be link, sample, or assisted_description.".to_string());
         }
         let label = item.label.trim();
         let summary = item.summary.trim();
         if label.is_empty() || summary.is_empty() {
-            return Err(
-                "Each work evidence item needs a label and description.".to_string(),
-            );
+            return Err("Each work evidence item needs a label and description.".to_string());
         }
         let id = item.id.trim();
         let resolved_id = if id.is_empty() {
@@ -140,7 +134,7 @@ pub fn validate_intake(input: &IntakeInput<'_>) -> Result<ValidatedIntake, Strin
             let channel = input.followup_channel.map(str::trim).unwrap_or("");
             if channel.is_empty() {
                 return Err(
-                    "Provide a follow-up channel label for own-channel contact.".to_string(),
+                    "Provide a follow-up channel label for own-channel contact.".to_string()
                 );
             }
             Some(channel.to_string())
@@ -155,16 +149,12 @@ pub fn validate_intake(input: &IntakeInput<'_>) -> Result<ValidatedIntake, Strin
             None
         }
         _ => {
-            return Err(
-                "Follow-up mode must be own_channel or coordinator_mediated.".to_string(),
-            );
+            return Err("Follow-up mode must be own_channel or coordinator_mediated.".to_string());
         }
     };
 
     if !input.acknowledged_info_use {
-        return Err(
-            "Acknowledge how the council uses this record before submitting.".to_string(),
-        );
+        return Err("Acknowledge how the council uses this record before submitting.".to_string());
     }
 
     Ok(ValidatedIntake {
@@ -352,6 +342,11 @@ mod tests {
         assert!(!is_listed("received", true, "approved", None));
         assert!(!is_listed("verified", false, "approved", None));
         assert!(!is_listed("verified", true, "pending", None));
-        assert!(!is_listed("verified", true, "approved", Some(Uuid::new_v4())));
+        assert!(!is_listed(
+            "verified",
+            true,
+            "approved",
+            Some(Uuid::new_v4())
+        ));
     }
 }

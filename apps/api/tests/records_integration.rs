@@ -207,10 +207,7 @@ async fn intake_duplicate_detection_correction_and_visibility_flow() {
         "Traditional Cultural Expressions",
         "Arts and crafts",
         "Updated handloom textile weaving",
-        &[
-            "handloom weaving".to_string(),
-            "natural dyeing".to_string(),
-        ],
+        &["handloom weaving".to_string(), "natural dyeing".to_string()],
         "Demo District East (fictional)",
         &[EvidenceItem {
             id: "ev-1".to_string(),
@@ -350,11 +347,13 @@ async fn human_review_and_withdrawal_cases_enforce_invariants() {
     let record_id = Uuid::parse_str(rec["id"].as_str().unwrap()).unwrap();
 
     // Mark record declined and opted_in = true to test both human_review and withdrawal
-    sqlx::query("UPDATE creative_records SET app_state = 'declined', opted_in = true WHERE id = $1")
-        .bind(record_id)
-        .execute(&pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "UPDATE creative_records SET app_state = 'declined', opted_in = true WHERE id = $1",
+    )
+    .bind(record_id)
+    .execute(&pool)
+    .await
+    .unwrap();
 
     // First human_review case -> 201
     let hr_1 = app

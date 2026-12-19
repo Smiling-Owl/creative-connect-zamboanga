@@ -935,8 +935,16 @@ pub async fn set_visibility(
         .fetch_one(&mut *tx)
         .await?;
 
-    let from_state = if row.opted_in { "opted_in" } else { "opted_out" };
-    let to_state = if req.opted_in { "opted_in" } else { "opted_out" };
+    let from_state = if row.opted_in {
+        "opted_in"
+    } else {
+        "opted_out"
+    };
+    let to_state = if req.opted_in {
+        "opted_in"
+    } else {
+        "opted_out"
+    };
 
     append_audit_event(
         &mut tx,
