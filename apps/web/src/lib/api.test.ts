@@ -305,4 +305,95 @@ describe('api client', () => {
       }),
     );
   });
+
+  it('calls Phase 3 record, visibility, and case endpoints', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        json: async () => ({ id: 'rec-1', councilReference: 'CCZ-0001' }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ record: null, history: [], cases: [] }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ id: 'rec-1', optedIn: false }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        json: async () => ({ id: 'case-1', kind: 'withdrawal', state: 'open' }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const created = await api.createRecord({
+      displayName: 'Jun Reyes',
+      legalName: 'Jun Reyes',
+      domain: 'Visual Arts',
+      subsector: 'Painting',
+      practice: 'Mural painting',
+      skills: ['murals'],
+      generalLocation: 'Area 1',
+      interests: [],
+      followupMode: 'own_channel',
+      followupChannel: 'jun@demo.invalid',
+      evidenceItems: [
+        {
+          id: 'ev-1',
+          kind: 'sample',
+          label: 'Barangay mural',
+          summary: 'Community mural painted in 2025.',
+          approvedForPublic: true,
+        },
+      ],
+      acknowledgedInfoUse: true,
+      optedIn: false,
+    });
+    expect(created.councilReference).toBe('CCZ-0001');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/records',
+      expect.objectContaining({ method: 'POST', credentials: 'include' }),
+    );
+
+    const home = await api.myRecord();
+    expect(home.record).toBeNull();
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/records/me',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+
+    await api.setVisibility('rec-1', false);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      '/api/v1/records/rec-1/visibility',
+      expect.objectContaining({
+        method: 'PATCH',
+        body: JSON.stringify({ optedIn: false }),
+      }),
+    );
+
+    const createdCase = await api.createCase('rec-1', {
+      kind: 'withdrawal',
+      reason: 'Stepping back from directory.',
+    });
+    expect(createdCase.id).toBe('case-1');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      4,
+      '/api/v1/records/rec-1/cases',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          kind: 'withdrawal',
+          reason: 'Stepping back from directory.',
+        }),
+      }),
+    );
+  });
 });

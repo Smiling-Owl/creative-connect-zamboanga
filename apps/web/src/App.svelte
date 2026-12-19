@@ -16,8 +16,12 @@
   } from './lib/router.svelte';
   import AccessDenied from './components/AccessDenied.svelte';
   import AccessView from './views/AccessView.svelte';
+  import CreativeHomeView from './views/CreativeHomeView.svelte';
+  import CreativeProfileView from './views/CreativeProfileView.svelte';
   import DirectoryView from './views/DirectoryView.svelte';
   import GuidanceView from './views/GuidanceView.svelte';
+  import IntakeReviewView from './views/IntakeReviewView.svelte';
+  import IntakeView from './views/IntakeView.svelte';
   import OpportunitiesView from './views/OpportunitiesView.svelte';
   import OpportunityDetailView from './views/OpportunityDetailView.svelte';
   import PublicProfileView from './views/PublicProfileView.svelte';
@@ -36,15 +40,16 @@
     switch (role) {
       case 'creative':
         return [
-          { path: '/me', label: 'My home' },
-          { path: '/directory', label: 'Directory' },
+          { path: '/me', label: 'My status' },
+          { path: '/me/profile', label: 'Profile & privacy' },
+          { path: '/apply', label: 'Apply / Register' },
           { path: '/opportunities', label: 'Opportunities' },
-          { path: '/guidance', label: 'Guidance' },
           { path: '/access', label: 'Account' },
         ];
       case 'coordinator':
         return [
           { path: '/coordinator', label: 'Workspace' },
+          { path: '/apply', label: 'Add creative' },
           { path: '/directory', label: 'Directory' },
           { path: '/opportunities', label: 'Opportunities' },
           { path: '/access', label: 'Account' },
@@ -81,6 +86,9 @@
     }
     if (itemPath === '/opportunities') {
       return currentMatch.name === '/opportunities' || currentMatch.name === '/opportunities/:id';
+    }
+    if (itemPath === '/apply') {
+      return currentMatch.name === '/apply' || currentMatch.name === '/apply/review';
     }
     return currentMatch.name === itemPath;
   }
@@ -222,28 +230,14 @@
       <AccessView onNavigate={go} />
     {:else if currentMatch.name === '/access/recover'}
       <RecoveryView onNavigate={go} />
+    {:else if currentMatch.name === '/apply'}
+      <IntakeView {taxonomy} onNavigate={go} />
+    {:else if currentMatch.name === '/apply/review'}
+      <IntakeReviewView onNavigate={go} />
     {:else if currentMatch.name === '/me'}
-      <section class="public-stack">
-        <header class="page-header">
-          <p class="view-id">C01</p>
-          <h1>My home</h1>
-          <p class="lead">
-            Welcome back, {auth.user?.displayName}. Your creative intake status, profile preferences, and referrals will
-            appear here.
-          </p>
-        </header>
-
-        <article class="public-card">
-          <h2>Account ready</h2>
-          <p>
-            You are signed in as a verified creative account holder ({auth.user?.email}). Creative intake and referral
-            workflows will be wired in the next vertical slice.
-          </p>
-          <div class="action-row">
-            <a class="btn btn-secondary" href="/access" onclick={(e) => go('/access', e)}>Manage active sessions</a>
-          </div>
-        </article>
-      </section>
+      <CreativeHomeView onNavigate={go} />
+    {:else if currentMatch.name === '/me/profile'}
+      <CreativeProfileView {taxonomy} onNavigate={go} />
     {:else if currentMatch.name === '/coordinator'}
       <section class="public-stack">
         <header class="page-header">

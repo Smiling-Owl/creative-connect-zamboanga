@@ -79,6 +79,136 @@ export interface GuidanceResponse {
   items: GuidanceItem[];
 }
 
+export type EvidenceKind = 'link' | 'sample' | 'assisted_description';
+export type FollowupMode = 'own_channel' | 'coordinator_mediated';
+export type AppState =
+  | 'received'
+  | 'under_review'
+  | 'changes_requested'
+  | 'verified'
+  | 'declined';
+export type PublicReviewState = 'not_submitted' | 'pending' | 'approved' | 'changes_needed';
+export type CaseKind =
+  | 'human_review'
+  | 'outcome_correction'
+  | 'profile_correction'
+  | 'withdrawal';
+
+export interface EvidenceItem {
+  id: string;
+  kind: EvidenceKind;
+  label: string;
+  summary: string;
+  approvedForPublic: boolean;
+}
+
+export interface IntakePayload {
+  displayName: string;
+  legalName: string;
+  domain: string;
+  subsector: string;
+  practice: string;
+  skills: string[];
+  generalLocation: string;
+  interests: string[];
+  followupMode: FollowupMode;
+  followupChannel?: string | null;
+  evidenceItems: EvidenceItem[];
+  acknowledgedInfoUse: boolean;
+  optedIn: boolean;
+}
+
+export interface UpdateRecordPayload {
+  baseVersion?: number;
+  displayName: string;
+  legalName: string;
+  domain: string;
+  subsector: string;
+  practice: string;
+  skills: string[];
+  generalLocation: string;
+  interests: string[];
+  followupMode: FollowupMode;
+  followupChannel?: string | null;
+  evidenceItems: EvidenceItem[];
+  acknowledgedInfoUse: boolean;
+  optedIn?: boolean;
+}
+
+export interface CreativeRecordDetail {
+  id: string;
+  userId: string | null;
+  councilReference: string | null;
+  displayName: string;
+  legalName: string;
+  domain: string;
+  subsector: string;
+  practice: string;
+  skills: string[];
+  generalLocation: string;
+  interests: string[];
+  followupMode: FollowupMode;
+  followupChannel: string | null;
+  followupCoordinatorId: string | null;
+  evidenceItems: EvidenceItem[];
+  intakeSource: 'self_service' | 'assisted';
+  intakeSiteId: string | null;
+  intakeCoordinatorId: string | null;
+  acknowledgedInfoUse: boolean;
+  accountState: 'none' | 'invited' | 'active';
+  version: number;
+  appState: AppState;
+  receivedAt: string;
+  latestReceiptAt: string;
+  duplicateFlag: boolean;
+  duplicateLinkedToId: string | null;
+  updatePending: boolean;
+  updateReason: string | null;
+  optedIn: boolean;
+  publicReviewState: PublicReviewState;
+  isListed: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AuditEventDto {
+  id: number;
+  actorId: string | null;
+  actorRole: string;
+  viaCoordinatorId: string | null;
+  entityType: string;
+  entityId: string;
+  action: string;
+  fromState: string | null;
+  toState: string | null;
+  reason: string | null;
+  createdAt: string;
+}
+
+export interface CaseDto {
+  id: string;
+  creativeRecordId: string;
+  referralId: string | null;
+  kind: CaseKind;
+  state: 'open' | 'resolved';
+  reason: string;
+  resolutionNote: string | null;
+  resolvedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreativeHomeResponse {
+  record: CreativeRecordDetail | null;
+  history: AuditEventDto[];
+  cases: CaseDto[];
+}
+
+export interface CreateCasePayload {
+  kind: 'human_review' | 'withdrawal' | 'profile_correction';
+  reason: string;
+}
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -245,6 +375,35 @@ export const api = {
 
   claimAccount: (payload: ClaimAccountPayload) =>
     fetchJson<AuthUser>('/api/v1/auth/claim', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  createRecord: (payload: IntakePayload) =>
+    fetchJson<CreativeRecordDetail>('/api/v1/records', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  myRecord: () => fetchJson<CreativeHomeResponse>('/api/v1/records/me'),
+
+  getRecord: (id: string) =>
+    fetchJson<CreativeRecordDetail>(`/api/v1/records/${encodeURIComponent(id)}`),
+
+  updateRecord: (id: string, payload: UpdateRecordPayload) =>
+    fetchJson<CreativeRecordDetail>(`/api/v1/records/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  setVisibility: (id: string, optedIn: boolean) =>
+    fetchJson<CreativeRecordDetail>(`/api/v1/records/${encodeURIComponent(id)}/visibility`, {
+      method: 'PATCH',
+      body: JSON.stringify({ optedIn }),
+    }),
+
+  createCase: (id: string, payload: CreateCasePayload) =>
+    fetchJson<CaseDto>(`/api/v1/records/${encodeURIComponent(id)}/cases`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

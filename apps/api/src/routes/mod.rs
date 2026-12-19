@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod records;
 
 use axum::extract::{Path, Query, State};
 use axum::routing::get;
@@ -14,12 +15,17 @@ use crate::domain::guidance::{
     guidance_response, GuidanceItem, GuidanceResponse, GuidanceTopicEntry,
 };
 use crate::domain::policy::Role;
+use crate::domain::records::EvidenceItem;
 use crate::domain::taxonomy::{taxonomy_entries, DomainTaxonomyEntry};
 use crate::domain::types::{
     HealthResponse, PublicCreativeProfile, PublicEvidenceItem, PublicOpportunity,
 };
 use crate::error::ApiError;
 use crate::routes::auth::{ClaimRequest, LoginRequest, SessionSummary, SignupRequest};
+use crate::routes::records::{
+    AuditEventDto, CaseDto, CreateCasePayload, CreativeHomeResponse, CreativeRecordDetail,
+    IntakePayload, UpdateRecordPayload, VisibilityPayload,
+};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -43,7 +49,13 @@ pub struct AppState {
         auth::me,
         auth::list_sessions,
         auth::revoke_session,
-        auth::claim_account
+        auth::claim_account,
+        records::create_record,
+        records::get_my_record,
+        records::get_record,
+        records::update_record,
+        records::set_visibility,
+        records::create_case
     ),
     components(schemas(
         HealthResponse,
@@ -60,6 +72,15 @@ pub struct AppState {
         LoginRequest,
         ClaimRequest,
         SessionSummary,
+        EvidenceItem,
+        IntakePayload,
+        UpdateRecordPayload,
+        VisibilityPayload,
+        CreateCasePayload,
+        CreativeRecordDetail,
+        AuditEventDto,
+        CaseDto,
+        CreativeHomeResponse,
         crate::error::ErrorBody
     )),
     info(
@@ -90,6 +111,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/public/guidance", get(get_public_guidance))
         .route("/api/v1/openapi.json", get(openapi_json))
         .merge(auth::router())
+        .merge(records::router())
         .with_state(state)
 }
 

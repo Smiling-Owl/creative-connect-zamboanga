@@ -90,20 +90,32 @@ describe('router helpers', () => {
     }
   });
 
-  it('enforces role boundaries on /me, /coordinator, and /council', () => {
+  it('enforces role boundaries on /apply, /apply/review, /me, /me/profile, /coordinator, and /council', () => {
+    expect(canAccessRoute('guest', '/apply')).toBe(false);
+    expect(canAccessRoute('guest', '/apply/review')).toBe(false);
     expect(canAccessRoute('guest', '/me')).toBe(false);
+    expect(canAccessRoute('guest', '/me/profile')).toBe(false);
     expect(canAccessRoute('guest', '/coordinator')).toBe(false);
     expect(canAccessRoute('guest', '/council')).toBe(false);
 
+    expect(canAccessRoute('creative', '/apply')).toBe(true);
+    expect(canAccessRoute('creative', '/apply/review')).toBe(true);
     expect(canAccessRoute('creative', '/me')).toBe(true);
+    expect(canAccessRoute('creative', '/me/profile')).toBe(true);
     expect(canAccessRoute('creative', '/coordinator')).toBe(false);
     expect(canAccessRoute('creative', '/council')).toBe(false);
 
+    expect(canAccessRoute('coordinator', '/apply')).toBe(true);
+    expect(canAccessRoute('coordinator', '/apply/review')).toBe(true);
     expect(canAccessRoute('coordinator', '/me')).toBe(false);
+    expect(canAccessRoute('coordinator', '/me/profile')).toBe(false);
     expect(canAccessRoute('coordinator', '/coordinator')).toBe(true);
     expect(canAccessRoute('coordinator', '/council')).toBe(false);
 
+    expect(canAccessRoute('council', '/apply')).toBe(false);
+    expect(canAccessRoute('council', '/apply/review')).toBe(false);
     expect(canAccessRoute('council', '/me')).toBe(false);
+    expect(canAccessRoute('council', '/me/profile')).toBe(false);
     expect(canAccessRoute('council', '/coordinator')).toBe(false);
     expect(canAccessRoute('council', '/council')).toBe(true);
   });

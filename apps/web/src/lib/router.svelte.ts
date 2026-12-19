@@ -7,7 +7,10 @@ export type StaticRoutePath =
   | '/guidance'
   | '/access'
   | '/access/recover'
+  | '/apply'
+  | '/apply/review'
   | '/me'
+  | '/me/profile'
   | '/coordinator'
   | '/council';
 
@@ -30,7 +33,10 @@ const KNOWN_STATIC_ROUTES: ReadonlySet<string> = new Set<StaticRoutePath>([
   '/guidance',
   '/access',
   '/access/recover',
+  '/apply',
+  '/apply/review',
   '/me',
+  '/me/profile',
   '/coordinator',
   '/council',
 ]);
@@ -98,7 +104,11 @@ export function canAccessRoute(role: UserRole, path: RoutePath): boolean {
     case '/access':
     case '/access/recover':
       return true;
+    case '/apply':
+    case '/apply/review':
+      return role === 'creative' || role === 'coordinator';
     case '/me':
+    case '/me/profile':
       return role === 'creative';
     case '/coordinator':
       return role === 'coordinator';
@@ -142,8 +152,14 @@ export function routeTitle(path: RoutePath): string {
       return 'Account access · JUNTO';
     case '/access/recover':
       return 'Access recovery · JUNTO';
+    case '/apply':
+      return 'Creative intake · JUNTO';
+    case '/apply/review':
+      return 'Review & privacy choices · JUNTO';
     case '/me':
       return 'My home · JUNTO';
+    case '/me/profile':
+      return 'Profile & privacy · JUNTO';
     case '/coordinator':
       return 'Coordinator workspace · JUNTO';
     case '/council':
