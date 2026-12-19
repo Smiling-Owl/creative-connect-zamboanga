@@ -7,6 +7,27 @@ test.beforeEach(async ({ page }) => {
   await page.reload();
 });
 
+test('support guidance is prepared by topic with disclaimers and next steps', async ({ page }) => {
+  await page.goto('./#/guidance');
+  await expect(page.getByRole('heading', { name: 'Support and guidance' })).toBeVisible();
+  await expect(page.getByText(/Prepared for council review — not legal advice/)).toBeVisible();
+  await expect(page.getByText(/Sources and wording must be confirmed by the council/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'All topics (8)' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.public-grid article')).toHaveCount(8);
+  await page.getByRole('button', { name: 'Work and rights (2)' }).click();
+  await expect(page.locator('.public-grid article')).toHaveCount(2);
+  await expect(page.getByText('Showing 2 of 8 guidance cards in Work and rights.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Keep dated records of your work' })).toBeVisible();
+  await page.getByRole('button', { name: 'Registration and permits (3)' }).click();
+  await expect(page.getByRole('heading', { name: 'Business permits come from the issuing office' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ask for registration help' }).first()).toHaveAttribute('href', '#/access?mode=help');
+  await page.getByRole('button', { name: 'Support and referrals (3)' }).click();
+  await expect(page.getByRole('heading', { name: 'Use opportunities and referrals to find support' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Browse opportunities' }).first()).toHaveAttribute('href', '#/opportunities');
+  await page.getByRole('button', { name: 'All topics (8)' }).click();
+  await expect(page.locator('.public-grid article')).toHaveCount(8);
+});
+
 test('public discovery hides private records and provides a council route', async ({ page }) => {
   await page.goto('./#/directory');
   await expect(page.getByRole('heading', { name: '4 creatives listed' })).toHaveCount(0);
@@ -22,16 +43,22 @@ test('public discovery hides private records and provides a council route', asyn
   await expect(page.getByRole('heading', { name: 'This profile is not publicly listed' })).toBeVisible();
 });
 
-test('directory filters by the public domain and retains the specific-practice filter', async ({ page }) => {
+test('directory filters by the public domain, sub-sector, and specific practice', async ({ page }) => {
   await page.goto('./#/directory');
   await page.getByLabel('Creative domain').selectOption('Visual Arts');
   await expect(page.getByText('1 creative listed')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Dani Ocampo (demo)' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Rhea Dimaano (demo)' })).toHaveCount(0);
+  await page.getByLabel('Creative sub-sector').selectOption('Drawing');
+  await expect(page.getByText('1 creative listed')).toBeVisible();
   await page.getByLabel('Specific practice').selectOption('Visual arts');
   await expect(page.getByText('1 creative listed')).toBeVisible();
   await page.getByLabel('Specific practice').selectOption('Graphic design');
   await expect(page.getByText('No listed creatives match')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await page.getByLabel('Creative sub-sector').selectOption('Arts and crafts');
+  await expect(page.getByText('1 creative listed')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Vina Salazar (demo)' })).toBeVisible();
 });
 
 test('opportunity registration and assistance both retain their return destination', async ({ page }) => {

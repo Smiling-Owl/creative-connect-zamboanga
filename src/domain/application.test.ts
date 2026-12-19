@@ -12,6 +12,7 @@ function completeFields(overrides: Partial<IntakeFields> = {}): IntakeFields & {
     name: 'Test Person (fictional)',
     displayName: 'Test Person (demo)',
     domain: 'Design',
+    subsector: 'Graphic and image design',
     practice: 'Illustration',
     skills: ['Picture-book pages'],
     area: 'Area 2 (broad, fictional)',
@@ -47,11 +48,13 @@ describe('validateIntake', () => {
     expect(validateIntake(completeFields({ followUp: { kind: 'own_channel', channelLabel: '  ' } }))).not.toBeNull();
   });
 
-  it('requires one of the nine taxonomy domains and a nonblank free-text practice', () => {
+  it('requires one of the nine taxonomy domains, a matching sub-sector, and a nonblank free-text practice', () => {
     expect(intakeValidationErrors(completeFields({ domain: '' })).map((error) => error.field)).toContain('domain');
     expect(intakeValidationErrors(completeFields({ domain: 'Design-adjacent' })).map((error) => error.field)).toContain('domain');
+    expect(intakeValidationErrors(completeFields({ subsector: '' })).map((error) => error.field)).toContain('subsector');
+    expect(intakeValidationErrors(completeFields({ domain: 'Performing Arts' })).map((error) => error.field)).toContain('subsector');
     expect(intakeValidationErrors(completeFields({ practice: '  ' })).map((error) => error.field)).toContain('practice');
-    expect(validateIntake(completeFields({ domain: 'Performing Arts', practice: 'Experimental shadow-puppet music theatre (fictional)' }))).toBeNull();
+    expect(validateIntake(completeFields({ domain: 'Performing Arts', subsector: 'Theatre', practice: 'Experimental shadow-puppet music theatre (fictional)' }))).toBeNull();
   });
 });
 

@@ -8,6 +8,7 @@ function fieldsFor(displayName: string, followUp: IntakeFields['followUp']): Int
     name: displayName,
     displayName,
     domain: 'Visual Arts',
+    subsector: 'Drawing',
     practice: 'Illustration',
     skills: ['Ink'],
     area: 'Area 2 (broad, fictional)',

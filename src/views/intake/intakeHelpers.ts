@@ -5,7 +5,7 @@ export const INTERESTS = ['Portfolio feedback', 'Business guidance', 'Intellectu
 
 export function stepForField(field: string): 1 | 2 | 3 {
   if (['name', 'displayName', 'followUp'].includes(field)) return 1;
-  if (['domain', 'practice', 'area', 'skills'].includes(field)) return 2;
+  if (['domain', 'subsector', 'practice', 'area', 'skills'].includes(field)) return 2;
   return 3;
 }
 
@@ -33,6 +33,7 @@ export function blankFields(): IntakeFields {
     name: '',
     displayName: '',
     domain: '',
+    subsector: '',
     practice: '',
     skills: [],
     area: '',

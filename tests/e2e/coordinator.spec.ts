@@ -42,7 +42,7 @@ test('the conflict view compares queued and current fields and resubmits the sam
     item.fields = {
       ...item.fields,
       name: 'Queued council name', displayName: 'Queued display name', domain: 'Digital Interactive Media',
-      practice: 'Queued practice', skills: ['Queued skill'], area: 'Queued area', interests: ['Queued interest'],
+      subsector: 'Video games', practice: 'Queued practice', skills: ['Queued skill'], area: 'Queued area', interests: ['Queued interest'],
       followUp: { kind: 'own_channel', channelLabel: 'Queued fictional route' },
       evidence: [{ id: 'queued-evidence', kind: 'link', text: 'Queued work evidence', publicApproved: true }], acknowledged: false,
     };
@@ -54,7 +54,7 @@ test('the conflict view compares queued and current fields and resubmits the sam
   await expect(page.getByText('Queued change and current council record')).toBeVisible();
   await expect(page.locator('.conflict-row span').filter({ hasText: /^Queued$/ }).first()).toBeVisible();
   await expect(page.locator('.conflict-row span').filter({ hasText: /^Current record$/ }).first()).toBeVisible();
-  for (const field of ['Name for the council record', 'Display name', 'Creative domain', 'Specific practice', 'Skills', 'General location', 'Support interests', 'Follow-up arrangement', 'Work evidence', 'Information-use acknowledgment', 'Public listing choice']) {
+  for (const field of ['Name for the council record', 'Display name', 'Creative domain', 'Creative sub-sector', 'Specific practice', 'Skills', 'General location', 'Support interests', 'Follow-up arrangement', 'Work evidence', 'Information-use acknowledgment', 'Public listing choice']) {
     await expect(page.getByText(field, { exact: true })).toBeVisible();
   }
   const before = await page.evaluate(() => JSON.parse(window.localStorage.getItem('ccz-demo:v1') ?? '{}').state.data.records.length);

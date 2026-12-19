@@ -147,7 +147,8 @@ export function AssistedRecord() {
         </div>
         <p>General location: {record.intake.area}</p>
         <p>
-          Creative domain: {record.intake.domain} · Specific practice: {record.intake.practice}
+          Creative domain: {record.intake.domain} · Sub-sector: {record.intake.subsector} · Specific practice:{' '}
+          {record.intake.practice}
         </p>
         <p>Skills: {record.intake.skills.join(', ')}</p>
         <p>

@@ -89,9 +89,9 @@ export function CouncilRecord() {
           <dd>{record.intake.name}</dd>
           <dt>Display name</dt>
           <dd>{record.intake.displayName}</dd>
-          <dt>Domain and practice</dt>
+          <dt>Domain, sub-sector, and practice</dt>
           <dd>
-            {record.intake.domain} · {record.intake.practice}
+            {record.intake.domain} · {record.intake.subsector} · {record.intake.practice}
           </dd>
           <dt>Skills</dt>
           <dd>{record.intake.skills.join(', ')}</dd>

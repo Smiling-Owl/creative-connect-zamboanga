@@ -4,7 +4,7 @@ import { Button, Notice, StatusBadge } from '../../components/ui';
 import { INTAKE_FOCUS_TARGETS } from '../../app/focus';
 import { intakeValidationErrors } from '../../domain/application';
 import { saveDraft } from '../../domain/drafts';
-import { CREATIVE_DOMAINS } from '../../domain/taxonomy';
+import { CREATIVE_DOMAINS, creativeSubsectorsFor } from '../../domain/taxonomy';
 import type { IntakeFields } from '../../domain/types';
 import { useDemo } from '../../state/store';
 import { AREAS, INTERESTS, blankFields, domainExample, intakeKey, sourceForToday, stepForField } from './intakeHelpers';
@@ -326,7 +326,7 @@ export function IntakeForm() {
               name="domain"
               aria-describedby="intake-domain-help intake-domain-example"
               value={fields.domain}
-              onChange={(e) => changeFields({ ...fields, domain: e.target.value })}
+              onChange={(e) => changeFields({ ...fields, domain: e.target.value, subsector: '' })}
             >
               <option value="">Choose a creative domain</option>
               {CREATIVE_DOMAINS.map((item) => (
@@ -338,6 +338,27 @@ export function IntakeForm() {
             </span>
             <span id="intake-domain-example" className="field-hint" aria-live="polite">
               {fields.domain ? domainExample(fields.domain) : ''}
+            </span>
+          </div>
+          <div className="field-inline">
+            <label htmlFor="intake-subsector">Creative sub-sector</label>
+            <select
+              id="intake-subsector"
+              name="subsector"
+              aria-describedby="intake-subsector-help"
+              value={fields.subsector}
+              onChange={(e) => changeFields({ ...fields, subsector: e.target.value })}
+            >
+              <option value="">
+                {fields.domain ? 'Choose a creative sub-sector' : 'Choose a creative domain first'}
+              </option>
+              {creativeSubsectorsFor(fields.domain).map((item) => (
+                <option key={item}>{item}</option>
+              ))}
+            </select>
+            <span id="intake-subsector-help" className="field-hint">
+              Choose the specific area under your domain. This demo list follows RA 11904 Section 3 and is pending
+              council confirmation.
             </span>
           </div>
           <div className="field-inline">

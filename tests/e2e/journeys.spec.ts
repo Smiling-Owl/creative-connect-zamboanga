@@ -28,7 +28,7 @@ const JUN_CONTACT = 'jun@demo.invalid';
 const COUNCIL_REASON = 'Work evidence: please add a short description of the illustration process (fictional).';
 const CLINIC_INSTRUCTIONS = 'Arrive at the fictional Demo Site A hall 15 minutes early.';
 const CLINIC_TITLE = 'Portfolio Feedback Clinic (fictional)';
-const SEARCH_LABEL = 'Search by name, domain, practice, skill, or general location';
+const SEARCH_LABEL = 'Search by name, domain, sub-sector, practice, skill, or general location';
 
 test.beforeEach(async ({ page }, testInfo) => {
   installNetworkGuard(page, testInfo);
@@ -74,6 +74,7 @@ test('main story: Mika is registered privately, verified, offered a clinic place
   await expect(page.getByLabel('Name for the council record')).toHaveValue('Mika (fictional)');
   await page.getByRole('button', { name: 'Continue to creative practice' }).click();
   await expect(page.getByLabel('Creative domain')).toHaveValue('Visual Arts');
+  await expect(page.getByLabel('Creative sub-sector')).toHaveValue('Drawing');
   await expect(page.getByLabel('Specific creative practice')).toHaveValue('Illustration');
   await expect(page.getByLabel('Skills')).toHaveValue('Character design, Picture-book pages');
   await expect(page.getByLabel('General location')).toHaveValue('Area 2 (broad, fictional)');
@@ -284,6 +285,7 @@ test('alternate story: Jun signs up from an opportunity, is verified, lists publ
   await page.getByLabel('Display name').fill(JUN_DISPLAY);
   await page.getByRole('button', { name: 'Continue to creative practice' }).click();
   await page.getByLabel('Creative domain').selectOption('Audiovisual Media');
+  await page.getByLabel('Creative sub-sector').selectOption('Film and cinema');
   await page.getByLabel('Specific creative practice').fill('Short documentary editing (fictional)');
   await page.getByLabel('General location').selectOption('Area 3 (broad, fictional)');
   await page.getByRole('button', { name: 'Continue to work evidence' }).click();

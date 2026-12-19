@@ -186,7 +186,8 @@ export function ReferralTracker({ opportunityId }: { opportunityId: string }) {
           <ul className="record-list">
             {candidates.map(({ record, referral }) => (
               <li key={record.id}>
-                <strong>{record.intake.displayName}</strong> · {record.intake.domain} · {record.intake.area}
+                <strong>{record.intake.displayName}</strong> · {record.intake.domain} · {record.intake.subsector} ·{' '}
+                {record.intake.area}
                 <p>
                   {record.intake.skills.join(', ')} · Interests: {record.intake.interests.join(', ') || 'not provided'}
                 </p>

@@ -1,6 +1,17 @@
 # Progress Tracker
 
-Last updated: 2026-12-16.
+Last updated: 2026-12-20.
+
+## Support and guidance preparation — 2026-12-20
+
+- Expanded P06 from three placeholder cards to eight prepared demo guidance cards across Registration and permits, Work and rights, and Support and referrals, each with practical points, a next-step link where useful, a neutral source label, and a last-reviewed date.
+- Added a topic filter (accessible pressed states and live result count), an explicit prepared-for-council-review disclaimer, and next-step actions to registration, help route, opportunities, and the directory. No real authorities are named or linked, and the copy stays labeled as pending council confirmation.
+
+## Creative sub-sector taxonomy — 2026-12-20
+
+- Team-approved extension: capture a required creative sub-sector under the chosen domain, alongside the existing domain and free-text specific practice. Sub-sector options are a demo transcription of the industry lists in RA 11904 Section 3 (for example Traditional Cultural Expressions → Gastronomy and culinary practices) and are labeled as pending council confirmation.
+- Domain and sub-sector are validated together; both join the allow-listed public projection, public-content fingerprint, and directory filters/search. Wired through intake, review readback, profile editing, conflict diff, coordinator/council record views, and fixtures.
+- Persisted shape advances to schema version 5 with the existing compatibility reset notice.
 
 ## Governance and frontend refurnish — 2026-12-16
 
@@ -163,7 +174,7 @@ User-approved choice: **Domain + free-text practice**. The attached feedback ide
 - Fixed route-heading focus overriding a requested intake-field focus. Known rendered intake controls receive focus; unknown or absent targets fall back to the heading.
 - Canonical product/UI/spec/architecture/code-standard documentation and README reconciled with the approved revision.
 
-Same routing: gpt-6-luna implementation, independent Sol Senior source/UI review, root integration. Sol approved after fixture classification accuracy and accessible helper/focus repairs. Domain validation, public projection/filtering, and domain-only review tests were observed red before implementation, then green.
+Same routing: gpt-6-luna implementation, independent Sol Senior source/UI review, root integration. The later sub-sector extension uses the same flow. Sol approved after fixture classification accuracy and accessible helper/focus repairs. Domain validation, public projection/filtering, and domain-only review tests were observed red before implementation, then green.
 
 Verified code commit: **45f9439a115b4a600c12d14ae2975b9f2035bf37**. This tracker change is documentation-only after that commit.
 

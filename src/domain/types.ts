@@ -41,6 +41,7 @@ export interface IntakeFields {
   name: string;
   displayName: string;
   domain: string;
+  subsector: string;
   practice: string;
   skills: string[];
   area: string;

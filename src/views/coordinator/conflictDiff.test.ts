@@ -7,6 +7,7 @@ function fields(patch: Partial<IntakeFields> = {}): IntakeFields {
     name: 'Fictional Person',
     displayName: 'Fictional',
     domain: 'Design',
+    subsector: 'Graphic and image design',
     practice: 'Illustration',
     skills: ['Drawing'],
     area: 'Area 1 (broad, fictional)',

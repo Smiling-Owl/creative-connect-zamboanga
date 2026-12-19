@@ -208,6 +208,8 @@ export function IntakeReview() {
           <dl className="compact-readback">
             <dt>Creative domain</dt>
             <dd>{draft.fields.domain || 'Not added yet'}</dd>
+            <dt>Creative sub-sector</dt>
+            <dd>{draft.fields.subsector || 'Not added yet'}</dd>
             <dt>Specific creative practice</dt>
             <dd>{draft.fields.practice || 'Not added yet'}</dd>
             <dt>Skills</dt>
@@ -261,8 +263,8 @@ export function IntakeReview() {
         </label>
         <h3>Public profile preview</h3>
         <p>
-          Only the display name, creative domain, specific practice, skills, general location, and work examples you
-          marked OK to show can appear here. This draft is not public.
+          Only the display name, creative domain, sub-sector, specific practice, skills, general location, and work
+          examples you marked OK to show can appear here. This draft is not public.
         </p>
         <PublicProfileCard profile={preview} eyebrow="Draft preview · not publicly listed" draftPreview />
       </section>

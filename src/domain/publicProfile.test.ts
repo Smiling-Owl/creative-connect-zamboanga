@@ -36,11 +36,18 @@ describe('public projection', () => {
     expect(searchDirectory(fresh(), { practice: 'Watercolor' })).toEqual([]);
   });
 
+  it('filters by public creative sub-sector and searches across it', () => {
+    expect(searchDirectory(fresh(), { subsector: 'Drawing' }).map((profile) => profile.id)).toEqual(['rec-dani']);
+    expect(searchDirectory(fresh(), { query: 'gastronomy' })).toEqual([]);
+    expect(searchDirectory(fresh(), { query: 'arts and crafts' }).map((profile) => profile.id)).toEqual(['rec-vina']);
+  });
+
   it('previews only display fields and explicitly approved evidence from an intake draft', () => {
     const fields = fresh().drafts.find((draft) => draft.id === 'draft-jun')!.fields;
     const preview = projectPublicIntake('draft-preview', {
       ...fields,
       domain: 'Design',
+      subsector: 'Graphic and image design',
       displayName: 'Preview name (demo)',
       evidence: [
         { id: 'ok', kind: 'sample', text: 'Public sample (fictional)', publicApproved: true },
@@ -51,6 +58,7 @@ describe('public projection', () => {
       id: 'draft-preview',
       displayName: 'Preview name (demo)',
       domain: 'Design',
+      subsector: 'Graphic and image design',
       practice: fields.practice,
       skills: fields.skills,
       area: fields.area,
@@ -76,7 +84,7 @@ describe('public projection', () => {
       for (const marker of PRIVATE_MARKERS) {
         expect(text, `profile ${profile.id} leaks "${marker}"`).not.toContain(marker);
       }
-      expect(Object.keys(profile).sort()).toEqual(['area', 'displayName', 'domain', 'evidence', 'id', 'lastUpdated', 'practice', 'skills']);
+      expect(Object.keys(profile).sort()).toEqual(['area', 'displayName', 'domain', 'evidence', 'id', 'lastUpdated', 'practice', 'skills', 'subsector']);
     }
   });
 

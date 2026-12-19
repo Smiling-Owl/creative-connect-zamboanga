@@ -30,6 +30,7 @@ export function buildConflictFields(item: ConflictItem, record: ConflictRecord):
     { label: 'Name for the council record', key: 'name', queued: item.fields.name, current: record.intake.name },
     { label: 'Display name', key: 'displayName', queued: item.fields.displayName, current: record.intake.displayName },
     { label: 'Creative domain', key: 'domain', queued: item.fields.domain, current: record.intake.domain },
+    { label: 'Creative sub-sector', key: 'subsector', queued: item.fields.subsector, current: record.intake.subsector },
     { label: 'Specific practice', key: 'practice', queued: item.fields.practice, current: record.intake.practice },
     { label: 'Skills', key: 'skills', queued: item.fields.skills.join(', '), current: record.intake.skills.join(', ') },
     { label: 'General location', key: 'area', queued: item.fields.area, current: record.intake.area },

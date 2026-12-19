@@ -71,7 +71,7 @@ describe('public listing rules', () => {
   it('changing the creative domain waits for public-content approval', () => {
     const data = fresh();
     const current = rec(data, 'rec-noel');
-    const fields = { ...current.intake, domain: 'Performing Arts' } as typeof current.intake;
+    const fields = { ...current.intake, domain: 'Performing Arts', subsector: 'Theatre' } as typeof current.intake;
     const changed = editProfile(data, ctxFor('noel'), { recordId: 'rec-noel', fields });
     if (!changed.ok) throw new Error(changed.message);
     const record = rec(changed.data, 'rec-noel');

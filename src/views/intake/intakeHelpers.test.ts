@@ -6,6 +6,7 @@ describe('intake helpers', () => {
     expect(stepForField('name')).toBe(1);
     expect(stepForField('followUp')).toBe(1);
     expect(stepForField('domain')).toBe(2);
+    expect(stepForField('subsector')).toBe(2);
     expect(stepForField('skills')).toBe(2);
     expect(stepForField('evidence')).toBe(3);
     expect(stepForField('acknowledged')).toBe(3);
@@ -19,7 +20,7 @@ describe('intake helpers', () => {
   it('builds stable intake keys and blank fields', () => {
     expect(intakeKey('person-jun', 'draft-1')).toBe('person-jun|draft-1');
     expect(intakeKey('person-jun', null)).toBe('person-jun|new');
-    expect(blankFields()).toMatchObject({ name: '', domain: '', skills: [], acknowledged: false });
+    expect(blankFields()).toMatchObject({ name: '', domain: '', subsector: '', skills: [], acknowledged: false });
     expect(blankFields().followUp).toEqual({ kind: 'own_channel', channelLabel: '' });
   });
 

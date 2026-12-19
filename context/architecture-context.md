@@ -10,10 +10,10 @@ In the current prototype phase, the system is a single static, client-only singl
 
 ### Creative classification revision — 2026-10-27
 
-- Team-approved intake now stores `domain` separately from free-text `practice`. A shared domain list follows the nine names in RA 11904 Section 3; illustrative examples do not claim to be the council's pending detailed taxonomy.
-- Domain is validated on submission, included in the allow-listed public projection and public-content fingerprint, and available to directory filtering/search. A change to domain therefore requires public-content review like other published fields.
+- Team-approved intake now stores `domain`, `subsector`, and free-text `practice` separately. A shared domain list follows the nine names in RA 11904 Section 3; sub-sector options are a demo transcription of the Section 3 industry lists and remain labeled as pending council confirmation.
+- Domain and sub-sector are validated together on submission (the sub-sector must belong to the chosen domain), included in the allow-listed public projection and public-content fingerprint, and available to directory filtering/search. A change to either therefore requires public-content review like other published fields.
 - The UI calls the existing `area` field **General location** and explains the intended geographic scope. Fictional location values and privacy boundaries remain intact.
-- Persisted shape uses schema version 4. Under the existing prototype compatibility policy, older saved demo envelopes restore baseline fixtures with a notice; no production-data migration is implied.
+- Persisted shape uses schema version 5 (extended 2026-12-20 for the required sub-sector field). Under the existing prototype compatibility policy, older saved demo envelopes restore baseline fixtures with a notice; no production-data migration is implied.
 
 ### Prototype-phase completion decisions — 2026-10-27 (originally labeled "Remaining MVP decisions")
 
@@ -149,7 +149,7 @@ Conceptual entities (product needs, not a production schema). Identifiers are st
 - **Session**: current role (`guest | creative | coordinator | council`) and persona id. Set by the demo role switch or a simulated sign-in. Not security.
 - **Persona/staff**: fictional coordinators (with site/cohort assignment) and council administrators.
 - **Site**: fictional barangay/SK or school site (e.g., "Demo Site A — barangay hall"), never a real named partner.
-- **CreativeRecord**: display name, name, creative domain, free-text specific practice, skills, general location (`area` internally), interests, follow-up arrangement (`own_channel` with a fictional channel label, or `coordinator_mediated` with the responsible coordinator), work evidence items (`link` text, `sample` description, or `assisted_description`; each with a creator-approved-for-public flag), intake source (`self_service | assisted`, coordinator, site, date), information-use acknowledgment, internal notes, account state (`none | invited | active`), last confirmed date, `version` (incremented on each received change).
+- **CreativeRecord**: display name, name, creative domain, creative sub-sector, free-text specific practice, skills, general location (`area` internally), interests, follow-up arrangement (`own_channel` with a fictional channel label, or `coordinator_mediated` with the responsible coordinator), work evidence items (`link` text, `sample` description, or `assisted_description`; each with a creator-approved-for-public flag), intake source (`self_service | assisted`, coordinator, site, date), information-use acknowledgment, internal notes, account state (`none | invited | active`), last confirmed date, `version` (incremented on each received change).
 - **Application** (one per record): state, council reference (assigned on receipt), review history, duplicate flag and resolution, `receivedAt`.
 - **PublicVisibility** (per record): `optedIn` boolean (default false), public-content review state (`not_submitted | pending | approved | changes_needed`), last approved public field snapshot.
 - **DeviceQueueItem** (coordinator device): local reference, record id, kind (`new_application | correction`), `baseVersion`, transfer status (`waiting | sending | failed | conflict | delivered`), attempts, last error, idempotency key.

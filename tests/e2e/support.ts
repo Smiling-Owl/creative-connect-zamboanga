@@ -28,7 +28,7 @@ export interface SavedRecord {
   personId: string | null;
   optedIn: boolean;
   inviteCode: string | null;
-  intake: { name: string; displayName: string; domain: string; practice: string; area: string };
+  intake: { name: string; displayName: string; domain: string; subsector: string; practice: string; area: string };
   application: { reference: string; state: string; version: number; updatePending: boolean; duplicate: { status: string } | null };
 }
 export interface SavedQueueItem {

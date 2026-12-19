@@ -17,7 +17,9 @@ export function PublicProfileCard({
     <article className="public-card">
       <p className="eyebrow">{eyebrow}</p>
       <h2>{profile.displayName}</h2>
-      <p>{profile.domain}</p>
+      <p>
+        {profile.domain} · {profile.subsector}
+      </p>
       <p>
         {profile.practice} · {profile.area}
       </p>

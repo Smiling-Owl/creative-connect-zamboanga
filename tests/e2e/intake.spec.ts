@@ -41,6 +41,7 @@ test('self-service intake saves each step, validates consent, submits once, and 
     await expect(page.locator('#intake-domain-example')).toHaveText(example);
   }
   await page.getByLabel('Creative domain').selectOption('Performing Arts');
+  await page.getByLabel('Creative sub-sector').selectOption('Theatre');
   await page.getByLabel('Specific creative practice').fill('Experimental shadow-puppet music theatre (fictional)');
   await page.getByLabel('Skills').press('Control+A');
   await page.getByLabel('Skills').pressSequentially('Editing, Storyboarding', { delay: 5 });
@@ -63,6 +64,7 @@ test('self-service intake saves each step, validates consent, submits once, and 
     name: 'Jun Maker (fictional)',
     displayName: 'Jun Maker (demo)',
     domain: 'Performing Arts',
+    subsector: 'Theatre',
     practice: 'Experimental shadow-puppet music theatre (fictional)',
     skills: ['Editing', 'Storyboarding'],
     area: 'Area 3 (broad, fictional)',
@@ -76,6 +78,7 @@ test('self-service intake saves each step, validates consent, submits once, and 
   await expect(page.getByRole('heading', { name: 'Check your information' })).toBeVisible();
   await expect(page.getByText('Editing, Storyboarding')).toBeVisible();
   await expect(page.locator('.compact-readback').getByText('Performing Arts')).toBeVisible();
+  await expect(page.locator('.compact-readback').getByText('Theatre', { exact: true })).toBeVisible();
   await expect(page.locator('.compact-readback').getByText('Experimental shadow-puppet music theatre (fictional)')).toBeVisible();
   const publicPreview = page.locator('article').filter({ hasText: 'Draft preview · not publicly listed' });
   await expect(publicPreview.getByText('A short editing sample (fictional)')).toBeVisible();
@@ -145,6 +148,7 @@ test('a requested correction reuses its record and applies the new directory cho
   await expect(page.getByLabel('Name for the council record')).not.toHaveValue('');
   await page.getByRole('button', { name: 'Continue to creative practice' }).click();
   await expect(page.getByLabel('Creative domain')).not.toHaveValue('');
+  await expect(page.getByLabel('Creative sub-sector')).not.toHaveValue('');
   await expect(page.getByLabel('Specific creative practice')).not.toHaveValue('');
   await page.getByRole('button', { name: 'Continue to work evidence' }).click();
   await expect(page.getByText('Describe at least one piece of work evidence. A polished portfolio is not required.')).toBeVisible();
@@ -249,6 +253,7 @@ test('assisted intake stays private in queue, and later drafts stay isolated acr
   await page.getByLabel('Display name').fill('Rosa (demo)');
   await page.getByRole('button', { name: 'Continue to creative practice' }).click();
   await page.getByLabel('Creative domain').selectOption('Visual Arts');
+  await page.getByLabel('Creative sub-sector').selectOption('Drawing');
   await page.getByLabel('Specific creative practice').fill('Illustration');
   await page.getByLabel('Skills').fill('Color study');
   await page.getByLabel('General location').selectOption('Area 2 (broad, fictional)');
@@ -385,8 +390,14 @@ test('keyboard users can complete the intake and submit after correcting errors'
 
   const domain = page.getByLabel('Creative domain');
   await tabUntil(page, domain);
-  await page.keyboard.press('P');
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('Home');
+  for (let index = 0; index < 6; index += 1) await page.keyboard.press('ArrowDown');
+  await expect(domain).toHaveValue('Performing Arts');
+  const subsector = page.getByLabel('Creative sub-sector');
+  await tabUntil(page, subsector);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(subsector).toHaveValue('Theatre');
   const practice = page.getByLabel('Specific creative practice');
   await tabUntil(page, practice);
   await page.keyboard.type('Keyboard arts practice (fictional)');

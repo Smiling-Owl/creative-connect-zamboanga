@@ -26,7 +26,7 @@ Problem the team chose to solve first (PROPOSED hypothesis, untested): creatives
 
 Priority practices for initial pilots (CONFIRMED): design and visual creative services — graphic design, visual arts, digital content, film/video production, crafts. These priorities do not replace the nine creative-industry domains used for classification.
 
-Creative classification revision (APPROVED by the team, 2026-10-27): capture one creative domain and a required free-text specific creative practice. Domain options follow Section 3 of [RA 11904, Philippine Creative Industries Development Act](https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/2/95614): Audiovisual Media; Digital Interactive Media; Creative Services; Design; Publishing and Printed Media; Performing Arts; Visual Arts; Traditional Cultural Expressions; Cultural Sites. Do not infer a person's domain from their practice text. The council's detailed sub-sector list is pending; do not present an invented fixed list as approved. Domain selection is classification, not council verification or a promise of eligibility/support.
+Creative classification revision (APPROVED by the team, 2026-10-27; extended 2026-12-20): capture one creative domain, one required creative sub-sector under that domain, and a required free-text specific creative practice. Domain options follow Section 3 of [RA 11904, Philippine Creative Industries Development Act](https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/2/95614): Audiovisual Media; Digital Interactive Media; Creative Services; Design; Publishing and Printed Media; Performing Arts; Visual Arts; Traditional Cultural Expressions; Cultural Sites. Sub-sector options are a demo transcription of the non-exhaustive industry lists in the same Section 3 (for example Traditional Cultural Expressions → Gastronomy and culinary practices) and remain labeled as pending council confirmation. Do not infer a person's domain or sub-sector from practice text. Classification is not council verification or a promise of eligibility/support.
 
 Location terminology: the UI calls the existing broad-area field **General location**. It means a barangay, district, or general locality, separate from creative domain/practice. It never asks for a street address. The prototype retains explicitly fictional Area 1/2/3 values until the council approves the real location list.
 
@@ -203,7 +203,7 @@ Council (the current prototype proceeds with explicit fictional assumptions; ans
 
 7. Representative/user access for feedback.
 8. Actual pilot sites, coordinators, opportunities, and providers.
-9. Definition of "verified", evidence rules, and council-approved detailed sub-sector taxonomy. The nine domain names are established; the prototype uses free-text specific practice pending that detail.
+9. Definition of "verified", evidence rules, and council-approved detailed sub-sector taxonomy. The nine domain names are established; the prototype uses a demo sub-sector list from RA 11904 Section 3 plus free-text specific practice pending council confirmation.
 10. Adult/minor eligibility.
 11. Required languages, devices, and connectivity at sites.
 12. Real incentives available and who funds them.

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button } from './ui';
-import { CREATIVE_DOMAINS } from '../domain/taxonomy';
+import { CREATIVE_DOMAINS, creativeSubsectorsFor } from '../domain/taxonomy';
 import type { IntakeFields } from '../domain/types';
 
 const GENERAL_LOCATIONS = ['Area 1 (broad, fictional)', 'Area 2 (broad, fictional)', 'Area 3 (broad, fictional)'];
@@ -16,6 +16,7 @@ export function focusProfileField(field: string) {
       name: 'profile-name',
       displayName: 'profile-display-name',
       domain: 'profile-domain',
+      subsector: 'profile-subsector',
       practice: 'profile-practice',
       skills: 'profile-skills',
       area: 'profile-area',
@@ -59,8 +60,8 @@ export function ProfileFieldsEditor({
     <section className="public-card">
       <h2>Edit profile details</h2>
       <p>
-        Practice, skills, work evidence, display name, domain, and general location can require renewed council review.
-        Contact preference and listing choice do not require content approval.
+        Practice, skills, work evidence, display name, domain, sub-sector, and general location can require renewed
+        council review. Contact preference and listing choice do not require content approval.
       </p>
       {errors.length ? (
         <div role="alert" className="notice notice-warning">
@@ -90,9 +91,27 @@ export function ProfileFieldsEditor({
       </label>
       <label className="field-inline">
         Creative domain · council review
-        <select id="profile-domain" value={fields.domain} onChange={(event) => update({ domain: event.target.value })}>
+        <select
+          id="profile-domain"
+          value={fields.domain}
+          onChange={(event) => update({ domain: event.target.value, subsector: '' })}
+        >
+          <option value="">Choose a creative domain</option>
           {CREATIVE_DOMAINS.map((domain) => (
             <option key={domain}>{domain}</option>
+          ))}
+        </select>
+      </label>
+      <label className="field-inline">
+        Creative sub-sector · council review
+        <select
+          id="profile-subsector"
+          value={fields.subsector}
+          onChange={(event) => update({ subsector: event.target.value })}
+        >
+          <option value="">Choose a creative sub-sector</option>
+          {creativeSubsectorsFor(fields.domain).map((subsector) => (
+            <option key={subsector}>{subsector}</option>
           ))}
         </select>
       </label>

@@ -10,6 +10,7 @@ export function publicFingerprint(intake: IntakeFields): string {
   return JSON.stringify({
     displayName: intake.displayName,
     domain: intake.domain,
+    subsector: intake.subsector,
     practice: intake.practice,
     skills: [...intake.skills],
     area: intake.area,

@@ -4,6 +4,7 @@ import { PERSONAS } from '../fixtures/personas';
 import { GUIDANCE, GUIDANCE_DISCLAIMER } from '../fixtures/guidance';
 import { councilCounts, opportunityCapacity } from './selectors';
 import { publicDirectory } from './publicProfile';
+import { isCreativeDomain, isCreativeSubsector } from './taxonomy';
 import { CAPACITY_STATES } from './referral';
 
 // Baseline data must satisfy the same invariants the transitions enforce.
@@ -60,6 +61,13 @@ describe('baseline fixtures', () => {
       expect(card.lastReviewed).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
     expect(GUIDANCE_DISCLAIMER).toMatch(/not legal advice/);
+  });
+
+  it('gives every record and draft a valid creative domain and matching sub-sector', () => {
+    for (const fields of [...data.records.map((r) => r.intake), ...data.drafts.map((d) => d.fields), ...data.queue.map((q) => q.fields)]) {
+      expect(isCreativeDomain(fields.domain)).toBe(true);
+      expect(isCreativeSubsector(fields.domain, fields.subsector), `${fields.displayName}: ${fields.subsector}`).toBe(true);
+    }
   });
 
   it('uses only fictional, labeled people and places', () => {
