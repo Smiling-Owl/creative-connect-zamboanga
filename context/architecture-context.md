@@ -4,7 +4,20 @@ Decision markers: **APPROVED** (decided by the team), **PROPOSED** (recommended;
 
 ## Architecture Summary
 
-Phase note (2026-12-16): the project is a long-term product, but this file describes the architecture of the **current prototype phase** only. Production architecture, backend services, real authentication, real data handling, and integrations are future-phase decisions requiring explicit approval and reconciliation of this document; they must not be assumed from the roadmap in `project-overview.md`.
+### Pilot Readiness Refactor — 2026-12-20 (APPROVED by user)
+
+The project is transitioning from the browser-only prototype phase into a **Svelte 5 + Rust full-stack modular monolith** on branch `refactor/svelte-rust` (previous React prototype WIP preserved on `backup/react-prototype-2026-12-20`).
+
+- **Repository layout**:
+  - `apps/api/` — Rust backend (`axum`, `sqlx`, `tokio`, `utoipa`, `argon2`, `tracing`) connected to **PostgreSQL 16+** via SQLx migrations (`apps/api/migrations/`).
+  - `apps/web/` — **Svelte 5** + Vite + TypeScript SPA/PWA preserving the Vinta design tokens (`tokens.css`, `base.css`), WCAG 2.2 AA accessibility, and low-bandwidth mobile budget. Uses generated OpenAPI TypeScript types from `utoipa`, `BrowserRouter`-style clean URLs, and encrypted offline storage (IndexedDB + Web Crypto `AES-GCM`) for coordinator capture.
+  - `docker-compose.yml` — Local PostgreSQL 16 service for development and CI.
+- **Milestone 1 scope**: Real PostgreSQL persistence, transactional state machines (with row-level locking for opportunity capacity, idempotency keys for offline sync, and append-only `audit_events`), HttpOnly session authentication with role/site claims and remote device revocation, single-use account-claim tokens, and encrypted coordinator offline queue. Evidence remains text/links and notifications remain in-app until Milestone 2 (object storage + email/SMS).
+- **Historical prototype note**: The React prototype sections below are retained as the authoritative specification of the domain state machines, invariants, permissions, and 20 views (`P01–P06`, `A01–A02`, `R01–R02`, `C01–C03`, `F01–F02`, `M01–M05`) being migrated slice-by-slice.
+
+---
+
+Phase note (2026-12-16): the project is a long-term product, but this file originally described the architecture of the **current prototype phase** only. Production architecture, backend services, real authentication, real data handling, and integrations are now authorized under the Pilot Readiness Refactor above.
 
 In the current prototype phase, the system is a single static, client-only single-page application. All "system" behavior — accounts, roles, the council's records, the coordinator's device queue, connectivity, review decisions, referrals — is simulated inside one in-browser demo store seeded from fictional fixtures. There is no server, database, API, or network dependency at runtime.
 

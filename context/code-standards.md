@@ -1,5 +1,17 @@
 # Code Standards
 
+Project-specific conventions. As of 2026-12-20 (`refactor/svelte-rust`), new work targets the **Svelte 5 + Rust (Axum + SQLx + PostgreSQL)** architecture under `apps/web/` and `apps/api/`. Historical React prototype conventions below remain as reference for the domain rules and views being migrated.
+
+## Svelte 5 + Rust Conventions (`refactor/svelte-rust`)
+
+- **Rust (`apps/api/`)**: Edition 2021+, `#![forbid(unsafe_code)]`, `clippy::all` clean, `rustfmt` formatted. All domain mutations run inside explicit SQLx transactions (`sqlx::Transaction`) and append an `audit_events` row in the same transaction. Never expose private fields in public DTOs — public endpoints serialize dedicated allow-listed structs (`PublicCreativeProfile`, `PublicOpportunity`).
+- **PostgreSQL (`apps/api/migrations/`)**: Sequential SQL migrations (`0001_initial.sql`, ...). Use `uuid` PKs, `timestamptz`, `text`, explicit `CHECK` constraints, indexed foreign keys, and partial unique indexes for domain invariants (one referral per creative/opportunity, one creative record per user account, unique idempotency keys).
+- **Svelte 5 (`apps/web/`)**: TypeScript `strict` mode, Svelte 5 runes (`$state`, `$derived`, `$effect`), plain CSS using the Vinta design tokens (`src/styles/tokens.css`, `base.css`). No `innerHTML` / `{@html}` on user-supplied strings. Keep initial JS/CSS bundles lightweight for low-bandwidth mobile devices.
+
+---
+
+*(Historical prototype conventions below)*
+
 Project-specific conventions for the current Vite + React + TypeScript prototype phase of this long-term project. The layout below is the implemented one; deviations from the original plan are noted inline. These standards apply until an approved later phase changes the architecture; do not infer backend, real-data, or production-auth work from the long-term roadmap.
 
 ## Language / Framework Conventions

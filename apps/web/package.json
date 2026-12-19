@@ -1,0 +1,29 @@
+{
+  "name": "junto-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "gen:api-types": "openapi-typescript http://127.0.0.1:8080/api/v1/openapi.json -o src/lib/api-types.d.ts"
+  },
+  "dependencies": {
+    "svelte": "^5.38.0"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^6.2.0",
+    "@tsconfig/svelte": "^5.0.4",
+    "openapi-typescript": "^7.9.1",
+    "svelte-check": "^4.3.1",
+    "typescript": "5.9.3",
+    "vite": "^7.1.7",
+    "vitest": "^3.2.4"
+  }
+}
