@@ -169,8 +169,8 @@ impl DirectoryRow {
             general_location: self.general_location,
             evidence,
             updated_at: self.updated_at,
-            council_inquiry_route:
-                "Council-mediated inquiry (pending official ZCCC contact route)".to_string(),
+            council_inquiry_route: "Council-mediated inquiry (pending official ZCCC contact route)"
+                .to_string(),
         }
     }
 }
