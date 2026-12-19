@@ -327,7 +327,12 @@ mod tests {
 
     #[test]
     fn role_db_roundtrip() {
-        for role in [Role::Guest, Role::Creative, Role::Coordinator, Role::Council] {
+        for role in [
+            Role::Guest,
+            Role::Creative,
+            Role::Coordinator,
+            Role::Council,
+        ] {
             assert_eq!(Role::from_db(role.as_str()), Some(role));
         }
         assert_eq!(Role::from_db("unknown"), None);

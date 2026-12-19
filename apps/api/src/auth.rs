@@ -278,7 +278,10 @@ mod tests {
 
     #[test]
     fn validates_email_password_and_display_name() {
-        assert_eq!(normalize_email("  Jun@Demo.Invalid ").unwrap(), "jun@demo.invalid");
+        assert_eq!(
+            normalize_email("  Jun@Demo.Invalid ").unwrap(),
+            "jun@demo.invalid"
+        );
         assert!(normalize_email("not-an-email").is_err());
         assert!(normalize_email("a b@demo.invalid").is_err());
 

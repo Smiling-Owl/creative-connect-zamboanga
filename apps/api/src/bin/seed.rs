@@ -72,8 +72,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // 1. Fictional baseline sites
     for (id, code, name, kind) in [
-        (site_a, "SITE-A", "Demo Site A — Barangay Hall (fictional)", "barangay_hall"),
-        (site_b, "SITE-B", "Demo Site B — Community School Hub (fictional)", "school"),
+        (
+            site_a,
+            "SITE-A",
+            "Demo Site A — Barangay Hall (fictional)",
+            "barangay_hall",
+        ),
+        (
+            site_b,
+            "SITE-B",
+            "Demo Site B — Community School Hub (fictional)",
+            "school",
+        ),
     ] {
         sqlx::query(
             r#"
@@ -92,8 +102,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // 2. Fictional adult demo accounts
     let users: [(Uuid, &str, &str, &str, Option<Uuid>); 5] = [
-        (jun_id, "jun@demo.invalid", "Jun Reyes (fictional)", "creative", None),
-        (rhea_id, "rhea@demo.invalid", "Rhea Santos (fictional)", "creative", None),
+        (
+            jun_id,
+            "jun@demo.invalid",
+            "Jun Reyes (fictional)",
+            "creative",
+            None,
+        ),
+        (
+            rhea_id,
+            "rhea@demo.invalid",
+            "Rhea Santos (fictional)",
+            "creative",
+            None,
+        ),
         (
             coord_a_id,
             "coord-a@demo.invalid",
