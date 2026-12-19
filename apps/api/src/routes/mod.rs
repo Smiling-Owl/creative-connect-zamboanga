@@ -1,3 +1,5 @@
+pub mod auth;
+
 use axum::extract::{Query, State};
 use axum::routing::get;
 use axum::{Json, Router};
@@ -6,26 +8,48 @@ use serde_json::Value;
 use sqlx::PgPool;
 use utoipa::OpenApi;
 
+use crate::auth::AuthUser;
+use crate::domain::policy::Role;
 use crate::domain::taxonomy::{taxonomy_entries, DomainTaxonomyEntry};
 use crate::domain::types::{
     HealthResponse, PublicCreativeProfile, PublicEvidenceItem, PublicOpportunity,
 };
 use crate::error::ApiError;
+use crate::routes::auth::{ClaimRequest, LoginRequest, SessionSummary, SignupRequest};
 
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
+    pub cookie_secure: bool,
 }
 
 #[derive(OpenApi)]
 #[openapi(
-    paths(health, get_taxonomy, list_public_directory, list_public_opportunities),
+    paths(
+        health,
+        get_taxonomy,
+        list_public_directory,
+        list_public_opportunities,
+        auth::signup,
+        auth::login,
+        auth::logout,
+        auth::me,
+        auth::list_sessions,
+        auth::revoke_session,
+        auth::claim_account
+    ),
     components(schemas(
         HealthResponse,
         DomainTaxonomyEntry,
         PublicCreativeProfile,
         PublicEvidenceItem,
         PublicOpportunity,
+        AuthUser,
+        Role,
+        SignupRequest,
+        LoginRequest,
+        ClaimRequest,
+        SessionSummary,
         crate::error::ErrorBody
     )),
     info(
@@ -41,8 +65,12 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/health", get(health))
         .route("/api/v1/taxonomy", get(get_taxonomy))
         .route("/api/v1/public/directory", get(list_public_directory))
-        .route("/api/v1/public/opportunities", get(list_public_opportunities))
+        .route(
+            "/api/v1/public/opportunities",
+            get(list_public_opportunities),
+        )
         .route("/api/v1/openapi.json", get(openapi_json))
+        .merge(auth::router())
         .with_state(state)
 }
 
@@ -147,9 +175,7 @@ async fn list_public_directory(
                 serde_json::from_value(row.evidence_items).unwrap_or_default();
             let evidence = raw_evidence
                 .into_iter()
-                .filter(|item| {
-                    item.get("approvedForPublic").and_then(Value::as_bool) == Some(true)
-                })
+                .filter(|item| item.get("approvedForPublic").and_then(Value::as_bool) == Some(true))
                 .filter_map(|item| serde_json::from_value::<PublicEvidenceItem>(item).ok())
                 .collect();
 

@@ -23,6 +23,8 @@ pub enum ApiError {
     NotFound,
     #[error("conflict: {0}")]
     Conflict(String),
+    #[error("internal error: {0}")]
+    Internal(String),
     #[error("database error")]
     Database(#[from] sqlx::Error),
 }
@@ -47,6 +49,14 @@ impl IntoResponse for ApiError {
                 "The requested record could not be found.".to_string(),
             ),
             ApiError::Conflict(msg) => (StatusCode::CONFLICT, "conflict", msg),
+            ApiError::Internal(err) => {
+                tracing::error!(error = %err, "internal server error");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "internal_error",
+                    "Something went wrong on our side. Please try again.".to_string(),
+                )
+            }
             ApiError::Database(err) => {
                 tracing::error!(error = %err, "database query failed");
                 (

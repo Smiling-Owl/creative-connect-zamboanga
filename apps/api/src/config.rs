@@ -6,6 +6,7 @@ pub struct Config {
     pub database_url: String,
     pub bind_addr: SocketAddr,
     pub cors_origin: String,
+    pub session_cookie_secure: bool,
 }
 
 impl Config {
@@ -19,11 +20,20 @@ impl Config {
             .map_err(|e| format!("Invalid API_BIND_ADDR '{bind_raw}': {e}"))?;
         let cors_origin =
             env::var("CORS_ORIGIN").unwrap_or_else(|_| "http://localhost:5173".to_string());
+        let session_cookie_secure = matches!(
+            env::var("SESSION_COOKIE_SECURE")
+                .unwrap_or_else(|_| "false".to_string())
+                .trim()
+                .to_ascii_lowercase()
+                .as_str(),
+            "true" | "1" | "yes"
+        );
 
         Ok(Self {
             database_url,
             bind_addr,
             cors_origin,
+            session_cookie_secure,
         })
     }
 }

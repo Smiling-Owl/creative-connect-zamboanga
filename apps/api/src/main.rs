@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use axum::http::header::{AUTHORIZATION, CONTENT_TYPE};
 use axum::http::{HeaderValue, Method};
 use junto_api::config::Config;
 use junto_api::routes::{self, AppState};
@@ -29,11 +30,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cors = CorsLayer::new()
         .allow_origin(cfg.cors_origin.parse::<HeaderValue>()?)
         .allow_methods([Method::GET, Method::POST, Method::PATCH, Method::DELETE])
+        .allow_headers([CONTENT_TYPE, AUTHORIZATION])
         .allow_credentials(true);
 
-    let app = routes::router(AppState { pool })
-        .layer(cors)
-        .layer(TraceLayer::new_for_http());
+    let app = routes::router(AppState {
+        pool,
+        cookie_secure: cfg.session_cookie_secure,
+    })
+    .layer(cors)
+    .layer(TraceLayer::new_for_http());
 
     let listener = tokio::net::TcpListener::bind(cfg.bind_addr).await?;
     tracing::info!(addr = %cfg.bind_addr, "junto-api listening");
