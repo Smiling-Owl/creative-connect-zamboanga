@@ -14,21 +14,73 @@ afterEach(() => {
 });
 
 describe('api client', () => {
-  it('requests /api/v1/public/directory with encoded filters', async () => {
+  it('requests /api/v1/public/directory with encoded filters including subsector, skill, and location', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => [],
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    await api.directory({ domain: 'Visual Arts', q: 'painting' });
+    await api.directory({
+      domain: 'Visual Arts',
+      subsector: 'Painting',
+      skill: 'oil painting',
+      location: 'Area 1',
+      q: 'mural',
+    });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/public/directory?domain=Visual+Arts&q=painting',
+      '/api/v1/public/directory?domain=Visual+Arts&subsector=Painting&skill=oil+painting&location=Area+1&q=mural',
       expect.objectContaining({
         credentials: 'include',
         headers: { Accept: 'application/json' },
       }),
+    );
+  });
+
+  it('fetches public creative profile, opportunity detail, and guidance', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ id: 'prof-1', displayName: 'Jun Reyes' }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ id: 'opp-1', title: 'Community Workshop' }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          disclaimer: 'Not legal advice.',
+          topics: [{ id: 'formalization', label: 'Registration and permits' }],
+          items: [],
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const profile = await api.directoryProfile('prof-1');
+    expect(profile.id).toBe('prof-1');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/public/directory/prof-1',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+
+    const opp = await api.opportunityDetail('opp-1');
+    expect(opp.id).toBe('opp-1');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/public/opportunities/opp-1',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+
+    const guidance = await api.guidance();
+    expect(guidance.topics).toEqual([{ id: 'formalization', label: 'Registration and permits' }]);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      '/api/v1/public/guidance',
+      expect.objectContaining({ credentials: 'include' }),
     );
   });
 

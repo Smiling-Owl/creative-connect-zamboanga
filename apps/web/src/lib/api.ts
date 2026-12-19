@@ -32,6 +32,14 @@ export interface PublicCreativeProfile {
   councilInquiryRoute: string;
 }
 
+export interface DirectoryQueryParams {
+  domain?: string;
+  subsector?: string;
+  skill?: string;
+  location?: string;
+  q?: string;
+}
+
 export interface PublicOpportunity {
   id: string;
   title: string;
@@ -46,6 +54,29 @@ export interface PublicOpportunity {
   nextStep: string;
   contactRoute: string;
   state: string;
+}
+
+export interface GuidanceTopicEntry {
+  id: string;
+  label: string;
+}
+
+export interface GuidanceItem {
+  id: string;
+  topic: string;
+  title: string;
+  summary: string;
+  points: string[];
+  sourceLabel: string;
+  lastReviewed: string;
+  nextStepLabel: string | null;
+  nextStepPath: string | null;
+}
+
+export interface GuidanceResponse {
+  disclaimer: string;
+  topics: GuidanceTopicEntry[];
+  items: GuidanceItem[];
 }
 
 export interface AuthUser {
@@ -157,14 +188,22 @@ async function fetchVoid(path: string, init?: RequestInit): Promise<void> {
 export const api = {
   health: () => fetchJson<HealthResponse>('/api/v1/health'),
   taxonomy: () => fetchJson<DomainTaxonomyEntry[]>('/api/v1/taxonomy'),
-  directory: (params?: { domain?: string; q?: string }) => {
+  directory: (params?: DirectoryQueryParams) => {
     const query = new URLSearchParams();
     if (params?.domain) query.set('domain', params.domain);
+    if (params?.subsector) query.set('subsector', params.subsector);
+    if (params?.skill) query.set('skill', params.skill);
+    if (params?.location) query.set('location', params.location);
     if (params?.q) query.set('q', params.q);
     const qs = query.toString();
     return fetchJson<PublicCreativeProfile[]>(`/api/v1/public/directory${qs ? `?${qs}` : ''}`);
   },
+  directoryProfile: (id: string) =>
+    fetchJson<PublicCreativeProfile>(`/api/v1/public/directory/${encodeURIComponent(id)}`),
   opportunities: () => fetchJson<PublicOpportunity[]>('/api/v1/public/opportunities'),
+  opportunityDetail: (id: string) =>
+    fetchJson<PublicOpportunity>(`/api/v1/public/opportunities/${encodeURIComponent(id)}`),
+  guidance: () => fetchJson<GuidanceResponse>('/api/v1/public/guidance'),
 
   signup: (payload: SignupPayload) =>
     fetchJson<AuthUser>('/api/v1/auth/signup', {

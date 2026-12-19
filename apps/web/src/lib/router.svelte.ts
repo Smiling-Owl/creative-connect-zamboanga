@@ -1,6 +1,6 @@
 import type { UserRole } from './api';
 
-export type RoutePath =
+export type StaticRoutePath =
   | '/'
   | '/directory'
   | '/opportunities'
@@ -11,9 +11,19 @@ export type RoutePath =
   | '/coordinator'
   | '/council';
 
+export type RouteName = StaticRoutePath | '/directory/:id' | '/opportunities/:id';
+
+export type RoutePath = StaticRoutePath | `/directory/${string}` | `/opportunities/${string}`;
+
+export interface MatchedRoute {
+  name: RouteName;
+  path: RoutePath;
+  params: { id?: string };
+}
+
 export type AreaName = 'public' | 'creative' | 'coordinator' | 'council';
 
-const KNOWN_ROUTES: ReadonlySet<string> = new Set<RoutePath>([
+const KNOWN_STATIC_ROUTES: ReadonlySet<string> = new Set<StaticRoutePath>([
   '/',
   '/directory',
   '/opportunities',
@@ -25,19 +35,65 @@ const KNOWN_ROUTES: ReadonlySet<string> = new Set<RoutePath>([
   '/council',
 ]);
 
-export function normalizePath(raw: string): RoutePath {
-  const clean = raw.replace(/\/+$/, '') || '/';
-  if (KNOWN_ROUTES.has(clean)) {
-    return clean as RoutePath;
+const SAFE_ROUTE_ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
+
+export function isSafeRouteId(raw: string): boolean {
+  return SAFE_ROUTE_ID_PATTERN.test(raw);
+}
+
+function decodeSegment(segment: string): string | null {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
   }
-  return '/';
+}
+
+export function matchRoute(raw: string): MatchedRoute {
+  const withoutQuery = raw.split(/[?#]/, 1)[0] ?? '/';
+  const clean = withoutQuery.replace(/\/+$/, '') || '/';
+
+  if (KNOWN_STATIC_ROUTES.has(clean)) {
+    const path = clean as StaticRoutePath;
+    return { name: path, path, params: {} };
+  }
+
+  const segments = clean.split('/').filter(Boolean);
+  if (segments.length === 2) {
+    const [prefix, rawId] = segments;
+    const decodedId = decodeSegment(rawId);
+    if (decodedId && isSafeRouteId(decodedId)) {
+      if (prefix === 'directory') {
+        return {
+          name: '/directory/:id',
+          path: `/directory/${encodeURIComponent(decodedId)}`,
+          params: { id: decodedId },
+        };
+      }
+      if (prefix === 'opportunities') {
+        return {
+          name: '/opportunities/:id',
+          path: `/opportunities/${encodeURIComponent(decodedId)}`,
+          params: { id: decodedId },
+        };
+      }
+    }
+  }
+
+  return { name: '/', path: '/', params: {} };
+}
+
+export function normalizePath(raw: string): RoutePath {
+  return matchRoute(raw).path;
 }
 
 export function canAccessRoute(role: UserRole, path: RoutePath): boolean {
-  switch (path) {
+  switch (matchRoute(path).name) {
     case '/':
     case '/directory':
+    case '/directory/:id':
     case '/opportunities':
+    case '/opportunities/:id':
     case '/guidance':
     case '/access':
     case '/access/recover':
@@ -51,7 +107,7 @@ export function canAccessRoute(role: UserRole, path: RoutePath): boolean {
   }
 }
 
-export function defaultRouteForRole(role: UserRole): RoutePath {
+export function defaultRouteForRole(role: UserRole): StaticRoutePath {
   switch (role) {
     case 'creative':
       return '/me';
@@ -69,13 +125,17 @@ export function areaForRole(role: UserRole): AreaName {
 }
 
 export function routeTitle(path: RoutePath): string {
-  switch (path) {
+  switch (matchRoute(path).name) {
     case '/':
       return 'Welcome · JUNTO';
     case '/directory':
       return 'Creative directory · JUNTO';
+    case '/directory/:id':
+      return 'Creative profile · JUNTO';
     case '/opportunities':
       return 'Opportunities · JUNTO';
+    case '/opportunities/:id':
+      return 'Opportunity details · JUNTO';
     case '/guidance':
       return 'Support & guidance · JUNTO';
     case '/access':
@@ -95,6 +155,8 @@ class RouterState {
   current = $state<RoutePath>(
     typeof window !== 'undefined' ? normalizePath(window.location.pathname) : '/',
   );
+  match = $derived<MatchedRoute>(matchRoute(this.current));
+  pendingOpportunityId = $state<string | null>(null);
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -104,12 +166,25 @@ class RouterState {
     }
   }
 
-  navigate(path: RoutePath) {
-    if (this.current === path) return;
+  navigate(path: string) {
+    const normalized = normalizePath(path);
+    if (this.current === normalized) return;
     if (typeof window !== 'undefined') {
-      window.history.pushState({}, '', path);
+      window.history.pushState({}, '', normalized);
     }
-    this.current = path;
+    this.current = normalized;
+  }
+
+  setPendingOpportunity(id: string | null) {
+    if (id !== null && isSafeRouteId(id)) {
+      this.pendingOpportunityId = id;
+    } else {
+      this.pendingOpportunityId = null;
+    }
+  }
+
+  clearPendingOpportunity() {
+    this.pendingOpportunityId = null;
   }
 }
 

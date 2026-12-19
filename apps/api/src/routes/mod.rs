@@ -1,14 +1,18 @@
 pub mod auth;
 
-use axum::extract::{Query, State};
+use axum::extract::{Path, Query, State};
 use axum::routing::get;
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::Value;
 use sqlx::PgPool;
 use utoipa::OpenApi;
+use uuid::Uuid;
 
 use crate::auth::AuthUser;
+use crate::domain::guidance::{
+    guidance_response, GuidanceItem, GuidanceResponse, GuidanceTopicEntry,
+};
 use crate::domain::policy::Role;
 use crate::domain::taxonomy::{taxonomy_entries, DomainTaxonomyEntry};
 use crate::domain::types::{
@@ -29,7 +33,10 @@ pub struct AppState {
         health,
         get_taxonomy,
         list_public_directory,
+        get_public_directory_profile,
         list_public_opportunities,
+        get_public_opportunity,
+        get_public_guidance,
         auth::signup,
         auth::login,
         auth::logout,
@@ -44,6 +51,9 @@ pub struct AppState {
         PublicCreativeProfile,
         PublicEvidenceItem,
         PublicOpportunity,
+        GuidanceTopicEntry,
+        GuidanceItem,
+        GuidanceResponse,
         AuthUser,
         Role,
         SignupRequest,
@@ -66,9 +76,18 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/taxonomy", get(get_taxonomy))
         .route("/api/v1/public/directory", get(list_public_directory))
         .route(
+            "/api/v1/public/directory/{id}",
+            get(get_public_directory_profile),
+        )
+        .route(
             "/api/v1/public/opportunities",
             get(list_public_opportunities),
         )
+        .route(
+            "/api/v1/public/opportunities/{id}",
+            get(get_public_opportunity),
+        )
+        .route("/api/v1/public/guidance", get(get_public_guidance))
         .route("/api/v1/openapi.json", get(openapi_json))
         .merge(auth::router())
         .with_state(state)
@@ -112,12 +131,13 @@ struct DirectoryQuery {
     domain: Option<String>,
     subsector: Option<String>,
     location: Option<String>,
+    skill: Option<String>,
     q: Option<String>,
 }
 
 #[derive(sqlx::FromRow)]
 struct DirectoryRow {
-    id: uuid::Uuid,
+    id: Uuid,
     display_name: String,
     domain: String,
     subsector: String,
@@ -126,6 +146,37 @@ struct DirectoryRow {
     general_location: String,
     evidence_items: Value,
     updated_at: chrono::DateTime<chrono::Utc>,
+}
+
+impl DirectoryRow {
+    fn into_public_profile(self) -> PublicCreativeProfile {
+        let skills: Vec<String> = serde_json::from_value(self.skills).unwrap_or_default();
+        let raw_evidence: Vec<Value> =
+            serde_json::from_value(self.evidence_items).unwrap_or_default();
+        let evidence = raw_evidence
+            .into_iter()
+            .filter(|item| item.get("approvedForPublic").and_then(Value::as_bool) == Some(true))
+            .filter_map(|item| serde_json::from_value::<PublicEvidenceItem>(item).ok())
+            .collect();
+
+        PublicCreativeProfile {
+            id: self.id,
+            display_name: self.display_name,
+            domain: self.domain,
+            subsector: self.subsector,
+            practice: self.practice,
+            skills,
+            general_location: self.general_location,
+            evidence,
+            updated_at: self.updated_at,
+            council_inquiry_route:
+                "Council-mediated inquiry (pending official ZCCC contact route)".to_string(),
+        }
+    }
+}
+
+fn clean_filter(value: Option<&str>) -> Option<&str> {
+    value.map(str::trim).filter(|s| !s.is_empty())
 }
 
 #[utoipa::path(
@@ -156,51 +207,71 @@ async fn list_public_directory(
             OR practice ILIKE '%' || $4 || '%'
             OR subsector ILIKE '%' || $4 || '%'
           )
+          AND (
+            $5::text IS NULL
+            OR EXISTS (
+              SELECT 1
+              FROM jsonb_array_elements_text(skills) AS s(val)
+              WHERE lower(s.val) = lower($5)
+            )
+          )
         ORDER BY updated_at DESC
         LIMIT 100
         "#,
     )
-    .bind(filter.domain.as_deref().filter(|s| !s.trim().is_empty()))
-    .bind(filter.subsector.as_deref().filter(|s| !s.trim().is_empty()))
-    .bind(filter.location.as_deref().filter(|s| !s.trim().is_empty()))
-    .bind(filter.q.as_deref().filter(|s| !s.trim().is_empty()))
+    .bind(clean_filter(filter.domain.as_deref()))
+    .bind(clean_filter(filter.subsector.as_deref()))
+    .bind(clean_filter(filter.location.as_deref()))
+    .bind(clean_filter(filter.q.as_deref()))
+    .bind(clean_filter(filter.skill.as_deref()))
     .fetch_all(&state.pool)
     .await?;
 
     let profiles = rows
         .into_iter()
-        .map(|row| {
-            let skills: Vec<String> = serde_json::from_value(row.skills).unwrap_or_default();
-            let raw_evidence: Vec<Value> =
-                serde_json::from_value(row.evidence_items).unwrap_or_default();
-            let evidence = raw_evidence
-                .into_iter()
-                .filter(|item| item.get("approvedForPublic").and_then(Value::as_bool) == Some(true))
-                .filter_map(|item| serde_json::from_value::<PublicEvidenceItem>(item).ok())
-                .collect();
-
-            PublicCreativeProfile {
-                id: row.id,
-                display_name: row.display_name,
-                domain: row.domain,
-                subsector: row.subsector,
-                practice: row.practice,
-                skills,
-                general_location: row.general_location,
-                evidence,
-                updated_at: row.updated_at,
-                council_inquiry_route:
-                    "Council-mediated inquiry (pending official ZCCC contact route)".to_string(),
-            }
-        })
+        .map(DirectoryRow::into_public_profile)
         .collect();
 
     Ok(Json(profiles))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/public/directory/{id}",
+    params(
+        ("id" = Uuid, Path, description = "Creative record ID")
+    ),
+    responses(
+        (status = 200, description = "Allow-listed public creative profile", body = PublicCreativeProfile),
+        (status = 404, description = "Profile not found or not publicly listed", body = crate::error::ErrorBody)
+    )
+)]
+async fn get_public_directory_profile(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<PublicCreativeProfile>, ApiError> {
+    let row = sqlx::query_as::<_, DirectoryRow>(
+        r#"
+        SELECT id, display_name, domain, subsector, practice, skills, general_location, evidence_items, updated_at
+        FROM creative_records
+        WHERE id = $1
+          AND app_state = 'verified'
+          AND opted_in = true
+          AND public_review_state = 'approved'
+          AND duplicate_linked_to_id IS NULL
+        "#,
+    )
+    .bind(id)
+    .fetch_optional(&state.pool)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+
+    Ok(Json(row.into_public_profile()))
+}
+
 #[derive(sqlx::FromRow)]
 struct OpportunityRow {
-    id: uuid::Uuid,
+    id: Uuid,
     title: String,
     kind: String,
     provider_name: String,
@@ -213,6 +284,26 @@ struct OpportunityRow {
     next_step: String,
     contact_route: String,
     state: String,
+}
+
+impl OpportunityRow {
+    fn into_public_opportunity(self) -> PublicOpportunity {
+        PublicOpportunity {
+            id: self.id,
+            title: self.title,
+            kind: self.kind,
+            provider_name: self.provider_name,
+            description: self.description,
+            eligibility: self.eligibility,
+            cost: self.cost,
+            capacity: self.capacity,
+            deadline_date: self.deadline_date,
+            delivery_location: self.delivery_location,
+            next_step: self.next_step,
+            contact_route: self.contact_route,
+            state: self.state,
+        }
+    }
 }
 
 #[utoipa::path(
@@ -240,22 +331,51 @@ async fn list_public_opportunities(
 
     let items = rows
         .into_iter()
-        .map(|row| PublicOpportunity {
-            id: row.id,
-            title: row.title,
-            kind: row.kind,
-            provider_name: row.provider_name,
-            description: row.description,
-            eligibility: row.eligibility,
-            cost: row.cost,
-            capacity: row.capacity,
-            deadline_date: row.deadline_date,
-            delivery_location: row.delivery_location,
-            next_step: row.next_step,
-            contact_route: row.contact_route,
-            state: row.state,
-        })
+        .map(OpportunityRow::into_public_opportunity)
         .collect();
 
     Ok(Json(items))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/public/opportunities/{id}",
+    params(
+        ("id" = Uuid, Path, description = "Opportunity ID")
+    ),
+    responses(
+        (status = 200, description = "Public opportunity detail", body = PublicOpportunity),
+        (status = 404, description = "Opportunity not found or draft", body = crate::error::ErrorBody)
+    )
+)]
+async fn get_public_opportunity(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<PublicOpportunity>, ApiError> {
+    let row = sqlx::query_as::<_, OpportunityRow>(
+        r#"
+        SELECT id, title, kind, provider_name, description, eligibility, cost,
+               capacity, deadline_date, delivery_location, next_step, contact_route, state
+        FROM opportunities
+        WHERE id = $1
+          AND state IN ('published', 'closed', 'cancelled')
+        "#,
+    )
+    .bind(id)
+    .fetch_optional(&state.pool)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+
+    Ok(Json(row.into_public_opportunity()))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/public/guidance",
+    responses(
+        (status = 200, description = "Prepared demo guidance cards pending council review", body = GuidanceResponse)
+    )
+)]
+async fn get_public_guidance() -> Json<GuidanceResponse> {
+    Json(guidance_response())
 }

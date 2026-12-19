@@ -4,8 +4,6 @@
     api,
     type DomainTaxonomyEntry,
     type HealthResponse,
-    type PublicCreativeProfile,
-    type PublicOpportunity,
     type UserRole,
   } from './lib/api';
   import { auth } from './lib/auth.svelte';
@@ -18,17 +16,19 @@
   } from './lib/router.svelte';
   import AccessDenied from './components/AccessDenied.svelte';
   import AccessView from './views/AccessView.svelte';
+  import DirectoryView from './views/DirectoryView.svelte';
+  import GuidanceView from './views/GuidanceView.svelte';
+  import OpportunitiesView from './views/OpportunitiesView.svelte';
+  import OpportunityDetailView from './views/OpportunityDetailView.svelte';
+  import PublicProfileView from './views/PublicProfileView.svelte';
   import RecoveryView from './views/RecoveryView.svelte';
+  import WelcomeView from './views/WelcomeView.svelte';
 
   let menuOpen = $state(false);
   let signingOut = $state(false);
   let health = $state<HealthResponse | null>(null);
   let apiError = $state<string | null>(null);
   let taxonomy = $state<DomainTaxonomyEntry[]>([]);
-  let directory = $state<PublicCreativeProfile[]>([]);
-  let opportunities = $state<PublicOpportunity[]>([]);
-  let selectedDomain = $state('');
-  let searchText = $state('');
   let menuButtonEl = $state<HTMLButtonElement | null>(null);
   let headerEl = $state<HTMLElement | null>(null);
 
@@ -69,40 +69,30 @@
 
   const navItems = $derived(navItemsForRole(auth.role));
   const currentArea = $derived(areaForRole(auth.role));
+  const currentMatch = $derived(router.match);
   const routeAllowed = $derived(canAccessRoute(auth.role, router.current));
 
   function isNavActive(itemPath: RoutePath): boolean {
     if (itemPath === '/access') {
-      return router.current === '/access' || router.current === '/access/recover';
+      return currentMatch.name === '/access' || currentMatch.name === '/access/recover';
     }
-    return router.current === itemPath;
+    if (itemPath === '/directory') {
+      return currentMatch.name === '/directory' || currentMatch.name === '/directory/:id';
+    }
+    if (itemPath === '/opportunities') {
+      return currentMatch.name === '/opportunities' || currentMatch.name === '/opportunities/:id';
+    }
+    return currentMatch.name === itemPath;
   }
 
   async function loadInitial() {
     try {
-      const [h, tax, dir, opps] = await Promise.all([
-        api.health(),
-        api.taxonomy(),
-        api.directory(),
-        api.opportunities(),
-      ]);
+      const [h, tax] = await Promise.all([api.health(), api.taxonomy()]);
       health = h;
       taxonomy = tax;
-      directory = dir;
-      opportunities = opps;
       apiError = null;
     } catch {
       apiError = 'Rust API is not running yet (start PostgreSQL and `cargo run` in apps/api).';
-    }
-  }
-
-  async function filterDirectory(event: SubmitEvent) {
-    event.preventDefault();
-    try {
-      directory = await api.directory({ domain: selectedDomain, q: searchText });
-      apiError = null;
-    } catch {
-      apiError = 'Unable to reach the Rust API to filter directory records.';
     }
   }
 
@@ -216,148 +206,23 @@
 
     {#if !routeAllowed}
       <AccessDenied role={auth.role} path={router.current} onNavigate={go} />
-    {:else if router.current === '/'}
-      <header class="page-header">
-        <p class="view-id">P01</p>
-        <h1>Creative Connect Zamboanga</h1>
-      </header>
-
-      <div class="public-stack">
-        <section class="welcome-panel">
-          <p class="eyebrow">Community-assisted onboarding &amp; referrals</p>
-          <h2>Connect Zamboanga creatives with council support and opportunities.</h2>
-          <p>
-            Register online or with a barangay/school coordinator — no online portfolio or business permit required.
-            Keep your profile private and still receive verified council referrals.
-          </p>
-          <div class="action-row">
-            <a class="btn btn-primary" href="/access" onclick={(e) => go('/access', e)}>
-              Join or sign in
-            </a>
-            <a class="btn btn-secondary" href="/directory" onclick={(e) => go('/directory', e)}>
-              Browse directory
-            </a>
-          </div>
-          <img class="hero-logo" src="/junto-logo-512.png" alt="" width="260" height="260" />
-        </section>
-
-        <div class="public-grid">
-          <article class="public-card">
-            <h3>Creative directory</h3>
-            <p>Browse verified creatives who have opted into public listing, filtered by RA 11904 creative domain.</p>
-            <a href="/directory" onclick={(e) => go('/directory', e)}>Open directory</a>
-          </article>
-          <article class="public-card">
-            <h3>Opportunities</h3>
-            <p>Explore workshops, grants, exhibitions, and council-curated referrals with clear eligibility and dates.</p>
-            <a href="/opportunities" onclick={(e) => go('/opportunities', e)}>View opportunities</a>
-          </article>
-          <article class="public-card">
-            <h3>Support &amp; guidance</h3>
-            <p>Plain-language notes on formalization, IP protection, and assisted registration routes.</p>
-            <a href="/guidance" onclick={(e) => go('/guidance', e)}>Read guidance</a>
-          </article>
-        </div>
-      </div>
-    {:else if router.current === '/directory'}
-      <section class="public-stack">
-        <header class="page-header">
-          <p class="view-id">P02</p>
-          <h1>Creative directory</h1>
-          <p class="lead">
-            Only verified, opted-in, public-content-approved profiles appear here. Private contact details and internal
-            records are excluded by construction in the Rust API.
-          </p>
-        </header>
-
-        <form class="public-card filter-grid" onsubmit={filterDirectory}>
-          <label class="field-inline" for="directory-domain">
-            <span>Creative domain</span>
-            <select id="directory-domain" bind:value={selectedDomain}>
-              <option value="">All domains</option>
-              {#each taxonomy as entry (entry.domain)}
-                <option value={entry.domain}>{entry.domain}</option>
-              {/each}
-            </select>
-          </label>
-          <label class="field-inline" for="directory-search">
-            <span>Search practice or name</span>
-            <input
-              id="directory-search"
-              type="search"
-              bind:value={searchText}
-              placeholder="e.g., illustration, gastronomy"
-            />
-          </label>
-          <button type="submit" class="btn btn-primary">Filter</button>
-        </form>
-
-        {#if directory.length === 0}
-          <div class="public-card">
-            <p class="muted">No published creative profiles in PostgreSQL yet.</p>
-          </div>
-        {:else}
-          <ul class="card-list">
-            {#each directory as profile (profile.id)}
-              <li class="public-card">
-                <h2>{profile.displayName}</h2>
-                <p>{profile.domain} · {profile.subsector}</p>
-                <p>{profile.practice}</p>
-                <p class="muted">General location: {profile.generalLocation}</p>
-              </li>
-            {/each}
-          </ul>
-        {/if}
-      </section>
-    {:else if router.current === '/opportunities'}
-      <section class="public-stack">
-        <header class="page-header">
-          <p class="view-id">P04</p>
-          <h1>Opportunities</h1>
-          <p class="lead">Published council opportunities with clear eligibility, deadlines, and capacity.</p>
-        </header>
-
-        {#if opportunities.length === 0}
-          <div class="public-card">
-            <p class="muted">No published opportunities in PostgreSQL yet.</p>
-          </div>
-        {:else}
-          <ul class="card-list">
-            {#each opportunities as opp (opp.id)}
-              <li class="public-card">
-                <h2>{opp.title}</h2>
-                <p>{opp.providerName} · {opp.cost}</p>
-                <p>{opp.description}</p>
-                <p class="muted">Deadline: {opp.deadlineDate} · Capacity: {opp.capacity}</p>
-              </li>
-            {/each}
-          </ul>
-        {/if}
-      </section>
-    {:else if router.current === '/guidance'}
-      <section class="public-stack">
-        <header class="page-header">
-          <p class="view-id">P06</p>
-          <h1>Support &amp; guidance</h1>
-          <p class="lead">
-            Plain-language guidance on formalization, IP protection, and assisted registration — not legal advice, not a
-            permit, and not certification.
-          </p>
-        </header>
-
-        <article class="public-card">
-          <h2>Guidance content</h2>
-          <p class="muted">
-            Council-curated guidance cards on formalization, IP protection, and support routes will migrate here in the
-            next vertical slice.
-          </p>
-        </article>
-      </section>
-    {:else if router.current === '/access'}
+    {:else if currentMatch.name === '/'}
+      <WelcomeView onNavigate={go} />
+    {:else if currentMatch.name === '/directory'}
+      <DirectoryView {taxonomy} onNavigate={go} />
+    {:else if currentMatch.name === '/directory/:id' && currentMatch.params.id}
+      <PublicProfileView profileId={currentMatch.params.id} onNavigate={go} />
+    {:else if currentMatch.name === '/opportunities'}
+      <OpportunitiesView onNavigate={go} />
+    {:else if currentMatch.name === '/opportunities/:id' && currentMatch.params.id}
+      <OpportunityDetailView opportunityId={currentMatch.params.id} onNavigate={go} />
+    {:else if currentMatch.name === '/guidance'}
+      <GuidanceView onNavigate={go} />
+    {:else if currentMatch.name === '/access'}
       <AccessView onNavigate={go} />
-    {:else if router.current === '/access/recover'}
+    {:else if currentMatch.name === '/access/recover'}
       <RecoveryView onNavigate={go} />
-    {:else if router.current === '/me'}
+    {:else if currentMatch.name === '/me'}
       <section class="public-stack">
         <header class="page-header">
           <p class="view-id">C01</p>
@@ -379,7 +244,7 @@
           </div>
         </article>
       </section>
-    {:else if router.current === '/coordinator'}
+    {:else if currentMatch.name === '/coordinator'}
       <section class="public-stack">
         <header class="page-header">
           <p class="view-id">F01</p>
@@ -400,7 +265,7 @@
           </div>
         </article>
       </section>
-    {:else if router.current === '/council'}
+    {:else if currentMatch.name === '/council'}
       <section class="public-stack">
         <header class="page-header">
           <p class="view-id">M01</p>

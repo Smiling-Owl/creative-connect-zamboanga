@@ -4,7 +4,10 @@ import {
   areaForRole,
   canAccessRoute,
   defaultRouteForRole,
+  isSafeRouteId,
+  matchRoute,
   normalizePath,
+  router,
   routeTitle,
   type RoutePath,
 } from './router.svelte';
@@ -12,7 +15,9 @@ import {
 const publicRoutes: RoutePath[] = [
   '/',
   '/directory',
+  '/directory/00000000-0000-0000-0000-000000000001',
   '/opportunities',
+  '/opportunities/00000000-0000-0000-0000-000000000002',
   '/guidance',
   '/access',
   '/access/recover',
@@ -21,17 +26,63 @@ const publicRoutes: RoutePath[] = [
 const allRoles: UserRole[] = ['guest', 'creative', 'coordinator', 'council'];
 
 describe('router helpers', () => {
-  it('normalizes known routes, trims trailing slashes, and falls back to /', () => {
+  it('normalizes known static and dynamic routes, trims trailing slashes, and falls back to /', () => {
     expect(normalizePath('/')).toBe('/');
     expect(normalizePath('/directory/')).toBe('/directory');
     expect(normalizePath('/access/recover/')).toBe('/access/recover');
     expect(normalizePath('/me')).toBe('/me');
     expect(normalizePath('/coordinator')).toBe('/coordinator');
     expect(normalizePath('/council')).toBe('/council');
+    expect(normalizePath('/directory/abc-123/')).toBe('/directory/abc-123');
+    expect(normalizePath('/opportunities/opp_42')).toBe('/opportunities/opp_42');
     expect(normalizePath('/unknown-route')).toBe('/');
   });
 
-  it('allows every role to access public and account-access routes', () => {
+  it('parses dynamic /directory/:id and /opportunities/:id routes and rejects unsafe IDs', () => {
+    const profileMatch = matchRoute('/directory/00000000-0000-0000-0000-000000000001');
+    expect(profileMatch).toEqual({
+      name: '/directory/:id',
+      path: '/directory/00000000-0000-0000-0000-000000000001',
+      params: { id: '00000000-0000-0000-0000-000000000001' },
+    });
+
+    const oppMatch = matchRoute('/opportunities/opp-2026-01?ref=share');
+    expect(oppMatch).toEqual({
+      name: '/opportunities/:id',
+      path: '/opportunities/opp-2026-01',
+      params: { id: 'opp-2026-01' },
+    });
+
+    expect(matchRoute('/directory/bad/extra/segment')).toEqual({
+      name: '/',
+      path: '/',
+      params: {},
+    });
+    expect(matchRoute('/opportunities/https%3A%2F%2Fevil.example')).toEqual({
+      name: '/',
+      path: '/',
+      params: {},
+    });
+  });
+
+  it('bounds pendingOpportunityId to safe IDs and rejects arbitrary URLs', () => {
+    expect(isSafeRouteId('00000000-0000-0000-0000-000000000002')).toBe(true);
+    expect(isSafeRouteId('https://evil.example/phish')).toBe(false);
+    expect(isSafeRouteId('../council')).toBe(false);
+
+    router.setPendingOpportunity('00000000-0000-0000-0000-000000000002');
+    expect(router.pendingOpportunityId).toBe('00000000-0000-0000-0000-000000000002');
+
+    router.setPendingOpportunity('https://evil.example/redirect');
+    expect(router.pendingOpportunityId).toBeNull();
+
+    router.setPendingOpportunity('opp-123');
+    expect(router.pendingOpportunityId).toBe('opp-123');
+    router.clearPendingOpportunity();
+    expect(router.pendingOpportunityId).toBeNull();
+  });
+
+  it('allows every role to access public, detail, and account-access routes', () => {
     for (const role of allRoles) {
       for (const path of publicRoutes) {
         expect(canAccessRoute(role, path)).toBe(true);
@@ -69,9 +120,11 @@ describe('router helpers', () => {
     expect(areaForRole('council')).toBe('council');
   });
 
-  it('provides descriptive document titles for every route', () => {
+  it('provides descriptive document titles for static and dynamic routes', () => {
     expect(routeTitle('/access')).toContain('Account access');
     expect(routeTitle('/access/recover')).toContain('Access recovery');
     expect(routeTitle('/council')).toContain('Council overview');
+    expect(routeTitle('/directory/prof-1')).toContain('Creative profile');
+    expect(routeTitle('/opportunities/opp-1')).toContain('Opportunity details');
   });
 });

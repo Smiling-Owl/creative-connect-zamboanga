@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
   import { api, ApiClientError, type SessionSummary } from '../lib/api';
   import { auth } from '../lib/auth.svelte';
-  import { defaultRouteForRole, type RoutePath } from '../lib/router.svelte';
+  import { defaultRouteForRole, router, type RoutePath } from '../lib/router.svelte';
 
   type AccessMode = 'signin' | 'signup' | 'claim';
 
@@ -287,6 +287,17 @@
   });
 
   const workspacePath = $derived(defaultRouteForRole(auth.role));
+  const pendingOpportunityPath = $derived<RoutePath | null>(
+    router.pendingOpportunityId ? `/opportunities/${router.pendingOpportunityId}` : null,
+  );
+
+  function returnToOpportunity(event: MouseEvent) {
+    event.preventDefault();
+    if (!pendingOpportunityPath) return;
+    const target = pendingOpportunityPath;
+    router.clearPendingOpportunity();
+    onNavigate(target);
+  }
 </script>
 
 <section class="public-stack" aria-labelledby="access-heading">
@@ -297,6 +308,25 @@
       Sign in, create a creative account, or claim a record started with a barangay or school coordinator.
     </p>
   </header>
+
+  {#if pendingOpportunityPath}
+    <div class="notice notice-info" role="status" aria-live="polite">
+      <p class="notice-title">Returning to opportunity details</p>
+      <p>
+        {auth.user
+          ? 'You are signed in. Return to the opportunity you were viewing.'
+          : 'After you sign in or register, you can return directly to the opportunity you were viewing.'}
+      </p>
+      <div class="action-row">
+        <a class="btn btn-secondary" href={pendingOpportunityPath} onclick={returnToOpportunity}>
+          Return to opportunity
+        </a>
+        <button type="button" class="btn-quiet" onclick={() => router.clearPendingOpportunity()}>
+          Dismiss
+        </button>
+      </div>
+    </div>
+  {/if}
 
   {#if statusMessage}
     <div class="notice notice-success" role="status" aria-live="polite">
