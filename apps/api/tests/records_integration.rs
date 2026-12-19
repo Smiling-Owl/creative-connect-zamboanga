@@ -236,6 +236,7 @@ async fn intake_duplicate_detection_correction_and_visibility_flow() {
 
     // Contact-only edit keeps isListed = true and updatePending = false
     let mut contact_only = correction_body.clone();
+    contact_only.as_object_mut().unwrap().remove("optedIn");
     contact_only["followupChannel"] = json!(format!("new-contact-{unique}@demo.invalid"));
     contact_only["baseVersion"] = json!(2);
     let contact_res = app
