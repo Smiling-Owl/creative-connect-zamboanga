@@ -1097,7 +1097,10 @@ pub async fn record_outcome(
     require_council(&session)?;
 
     let outcome = req.outcome.trim();
-    if !matches!(outcome, "completed" | "did_not_attend" | "awaiting_follow_up") {
+    if !matches!(
+        outcome,
+        "completed" | "did_not_attend" | "awaiting_follow_up"
+    ) {
         return Err(ApiError::BadRequest(
             "Outcome must be completed, did_not_attend, or awaiting_follow_up.".to_string(),
         ));

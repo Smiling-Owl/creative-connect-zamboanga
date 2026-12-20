@@ -408,9 +408,7 @@ async fn opportunities_referrals_capacity_material_edit_and_cancel_cascade() {
         .oneshot(
             Request::builder()
                 .method(Method::POST)
-                .uri(format!(
-                    "/api/v1/referrals/{ref_1_id}/outcome-correction"
-                ))
+                .uri(format!("/api/v1/referrals/{ref_1_id}/outcome-correction"))
                 .header(header::CONTENT_TYPE, "application/json")
                 .header(header::COOKIE, &c1_cookie)
                 .body(Body::from(corr_req_body))
