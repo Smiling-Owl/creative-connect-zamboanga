@@ -73,9 +73,7 @@ impl FromRequestParts<AppState> for OptionalSession {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
-        let Ok(jar) = CookieJar::from_request_parts(parts, state).await else {
-            return Ok(Self(None));
-        };
+        let Ok(jar) = CookieJar::from_request_parts(parts, state).await;
         let Some(raw_token) = jar
             .get(SESSION_COOKIE_NAME)
             .map(Cookie::value)
