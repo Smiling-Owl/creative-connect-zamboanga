@@ -1,1 +1,0 @@
-export { CoordinatorView } from './CoordinatorView';
