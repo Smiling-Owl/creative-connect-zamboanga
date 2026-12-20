@@ -77,6 +77,13 @@ GitHub Actions runs both `.github/workflows/check.yml` (on pushes) and `.github/
   npm --prefix apps/web run test:e2e
   ```
 
+## Milestone 2 Pilot Capabilities
+
+- **Protected Evidence Uploads**: `POST /api/v1/uploads` validates magic bytes (`JPEG`/`PNG`/`WebP`/`PDF`, max 5 MiB), strips image EXIF/XMP/text metadata in pure Rust, and stores objects in local storage (default) or S3/R2/MinIO (SigV4 presigned URLs).
+- **Durable Background Jobs & Notifiers**: PostgreSQL `FOR UPDATE SKIP LOCKED` queue (`jobs` table) with exponential backoff and `dead_letter` handling, supporting `noop` (default in dev/CI), `resend` (email), and `semaphore` (PH SMS).
+- **Audited Council CSV Exports**: `GET /api/v1/council/export/records.csv` and `/referrals.csv` neutralize spreadsheet formula injection, exclude internal notes, and record every export in `audit_events`.
+- **Security Hardening & Production Packaging**: HTTP security headers middleware, per-client sliding-window auth rate limiting (`AUTH_RATE_LIMIT_PER_MIN`), multi-stage `apps/api/Dockerfile` & `apps/web/Dockerfile` (`nginx.conf`), `docker-compose.prod.yml`, and `scripts/backup-postgres.sh` / `scripts/verify-restore.sh`.
+
 ## Boundaries & Current Scope
 
 - Verification confirms council membership checks; it is not a quality rating, certification, or guarantee of work.

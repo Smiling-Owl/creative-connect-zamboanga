@@ -788,4 +788,40 @@ describe('api client', () => {
       expect.objectContaining({ credentials: 'include' }),
     );
   });
+
+  it('downloads council CSV text on 200 and throws ApiClientError on 403', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: async () => 'council_reference,display_name\nCCZ-0001,Jun Reyes\n',
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        json: async () => ({
+          code: 'forbidden',
+          message: 'This action is not available for your role.',
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const csv = await api.downloadCsv(api.exportRecordsUrl);
+    expect(csv).toContain('CCZ-0001,Jun Reyes');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/council/export/records.csv',
+      expect.objectContaining({
+        credentials: 'include',
+        headers: { Accept: 'text/csv, application/json' },
+      }),
+    );
+
+    await expect(api.downloadCsv(api.exportReferralsUrl)).rejects.toMatchObject({
+      name: 'ApiClientError',
+      status: 403,
+      code: 'forbidden',
+    });
+  });
 });

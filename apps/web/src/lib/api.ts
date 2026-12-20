@@ -912,4 +912,18 @@ export const api = {
     fetchJson<PresignedUrlDto>(`/api/v1/uploads/${encodeURIComponent(id)}/url`),
 
   councilJobs: () => fetchJson<JobSummaryDto[]>('/api/v1/council/jobs'),
+
+  exportRecordsUrl: '/api/v1/council/export/records.csv',
+  exportReferralsUrl: '/api/v1/council/export/referrals.csv',
+
+  downloadCsv: async (path: string): Promise<string> => {
+    const res = await fetch(path, {
+      credentials: 'include',
+      headers: { Accept: 'text/csv, application/json' },
+    });
+    if (!res.ok) {
+      throw await parseError(res);
+    }
+    return res.text();
+  },
 };

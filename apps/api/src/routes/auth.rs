@@ -1,5 +1,5 @@
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use axum_extra::extract::cookie::{Cookie, CookieJar};
@@ -17,6 +17,7 @@ use crate::domain::audit::{append_audit_event, AuditEntityType, AuditEventInput}
 use crate::domain::policy::{can, Action, Role, Target};
 use crate::error::ApiError;
 use crate::routes::AppState;
+use crate::security::client_key;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -104,9 +105,13 @@ impl UserRow {
 )]
 pub async fn signup(
     State(state): State<AppState>,
+    headers: HeaderMap,
     jar: CookieJar,
     Json(req): Json<SignupRequest>,
 ) -> Result<(StatusCode, CookieJar, Json<AuthUser>), ApiError> {
+    if !state.rate_limiter.check(&client_key(&headers)) {
+        return Err(ApiError::RateLimited);
+    }
     let email = normalize_email(&req.email)?;
     validate_password(&req.password)?;
     let display_name = validate_display_name(&req.display_name)?;
@@ -170,9 +175,13 @@ pub async fn signup(
 )]
 pub async fn login(
     State(state): State<AppState>,
+    headers: HeaderMap,
     jar: CookieJar,
     Json(req): Json<LoginRequest>,
 ) -> Result<(CookieJar, Json<AuthUser>), ApiError> {
+    if !state.rate_limiter.check(&client_key(&headers)) {
+        return Err(ApiError::RateLimited);
+    }
     let Ok(email) = normalize_email(&req.email) else {
         return Err(ApiError::Unauthorized);
     };
@@ -460,9 +469,13 @@ struct ClaimTokenRow {
 )]
 pub async fn claim_account(
     State(state): State<AppState>,
+    headers: HeaderMap,
     jar: CookieJar,
     Json(req): Json<ClaimRequest>,
 ) -> Result<(CookieJar, Json<AuthUser>), ApiError> {
+    if !state.rate_limiter.check(&client_key(&headers)) {
+        return Err(ApiError::RateLimited);
+    }
     let raw_claim_token = req.token.trim();
     if raw_claim_token.is_empty() {
         return Err(ApiError::BadRequest(

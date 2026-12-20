@@ -33,6 +33,8 @@ pub enum ApiError {
     Conflict(String),
     #[error("version conflict")]
     VersionConflict(Box<serde_json::Value>),
+    #[error("rate limited")]
+    RateLimited,
     #[error("internal error: {0}")]
     Internal(String),
     #[error("database error")]
@@ -68,6 +70,18 @@ impl IntoResponse for ApiError {
                             "This record was updated elsewhere since your offline copy was saved."
                                 .to_string(),
                         current_record: *current_record,
+                    }),
+                )
+                    .into_response();
+            }
+            ApiError::RateLimited => {
+                return (
+                    StatusCode::TOO_MANY_REQUESTS,
+                    [(axum::http::header::RETRY_AFTER, "60")],
+                    Json(ErrorBody {
+                        code: "rate_limited",
+                        message: "Too many sign-in attempts. Please wait a minute and try again."
+                            .to_string(),
                     }),
                 )
                     .into_response();

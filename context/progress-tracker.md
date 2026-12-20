@@ -1,6 +1,17 @@
 # Progress Tracker
 
-Last updated: 2026-12-20.
+Last updated: 2026-12-21.
+
+## Milestone 2: Uploads, Durable Jobs, Audited Exports, Hardening & Packaging — 2026-12-21 (`feature/milestone-2`)
+
+- **Wave 1 (Protected Evidence Uploads & Postgres `SKIP LOCKED` Job Worker)**:
+  - Added migration `0002_uploads_and_jobs.sql` (`evidence_uploads` with 5 MiB / MIME constraints + `jobs` with `idx_jobs_claimable`).
+  - Added pure Rust magic-byte validation & JPEG/PNG/WebP EXIF/metadata stripping (`apps/api/src/domain/media.rs`), dual `LocalFsStorage` / SigV4 `S3Storage` (`apps/api/src/storage.rs`), protected upload/URL/download routes (`apps/api/src/routes/uploads.rs`), and optional `minio` profile in `docker-compose.yml`.
+  - Added `Noop` / `Resend` / `Semaphore` `NotificationClient`, transactional `enqueue_job` wired into council/referral transitions, `FOR UPDATE SKIP LOCKED` `process_next_job` with exponential backoff & `dead_letter`, 5s background worker with graceful shutdown, `GET /api/v1/council/jobs`, optional upload UI in `R01`/`C02`, and `CouncilJobsPanel` in `M01`.
+- **Wave 2 (Audited CSV Exports, Security Hardening, Production Packaging, & Backups)**:
+  - Added `GET /api/v1/council/export/records.csv` and `/referrals.csv` with OWASP formula-injection neutralization, internal-notes exclusion, `audit_events` logging, and UI download controls in `CouncilOverviewPanel.svelte`.
+  - Added HTTP security headers middleware and sliding-window `AuthRateLimiter` (`429 rate_limited`) on `/auth/login`, `/auth/signup`, and `/auth/claim`.
+  - Added multi-stage `apps/api/Dockerfile`, `apps/web/Dockerfile`, `apps/web/nginx.conf`, `docker-compose.prod.yml`, `scripts/backup-postgres.sh`, and `scripts/verify-restore.sh`.
 
 ## Pilot Readiness Refactor (Svelte 5 + Rust + PostgreSQL 16) — 2026-12-20 (`refactor/structure`)
 

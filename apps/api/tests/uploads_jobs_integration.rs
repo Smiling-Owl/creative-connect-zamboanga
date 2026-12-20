@@ -7,6 +7,7 @@ use junto_api::auth::{hash_password, SESSION_COOKIE_NAME};
 use junto_api::jobs::{enqueue_job, process_next_job, JOB_SEND_EMAIL};
 use junto_api::notifications::NotificationClient;
 use junto_api::routes::{self, AppState};
+use junto_api::security::AuthRateLimiter;
 use junto_api::storage::ObjectStorage;
 use serde_json::{json, Value};
 use sqlx::postgres::PgPoolOptions;
@@ -102,6 +103,7 @@ async fn upload_strips_png_exif_rejects_spoofed_and_enforces_privacy() {
         pool: pool.clone(),
         cookie_secure: false,
         storage: ObjectStorage::local_temp(),
+        rate_limiter: AuthRateLimiter::with_limit(1000),
     });
 
     let unique = Uuid::new_v4();
@@ -270,6 +272,7 @@ async fn jobs_queue_succeeds_retries_dead_letters_and_council_jobs_endpoint_is_r
         pool: pool.clone(),
         cookie_secure: false,
         storage: ObjectStorage::local_temp(),
+        rate_limiter: AuthRateLimiter::with_limit(1000),
     });
 
     // 1. Enqueue & process job with NoopNotifier -> succeeded

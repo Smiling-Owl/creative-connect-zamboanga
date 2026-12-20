@@ -8,6 +8,7 @@ use junto_api::config::Config;
 use junto_api::jobs::process_next_job;
 use junto_api::notifications::NotificationClient;
 use junto_api::routes::{self, AppState};
+use junto_api::security::AuthRateLimiter;
 use junto_api::storage::ObjectStorage;
 use sqlx::postgres::PgPoolOptions;
 use tokio::sync::watch;
@@ -78,6 +79,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         pool,
         cookie_secure: cfg.session_cookie_secure,
         storage,
+        rate_limiter: AuthRateLimiter::from_env(),
     })
     .layer(cors)
     .layer(TraceLayer::new_for_http());

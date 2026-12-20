@@ -5,6 +5,7 @@ use axum::http::{header, Method, Request, StatusCode};
 use http_body_util::BodyExt;
 use junto_api::auth::{hash_password, SESSION_COOKIE_NAME};
 use junto_api::routes::{self, AppState};
+use junto_api::security::AuthRateLimiter;
 use junto_api::storage::ObjectStorage;
 use serde_json::{json, Value};
 use sqlx::postgres::PgPoolOptions;
@@ -133,6 +134,7 @@ async fn council_review_public_approval_duplicate_link_and_human_review_flow() {
         pool: pool.clone(),
         cookie_secure: false,
         storage: ObjectStorage::local_temp(),
+        rate_limiter: AuthRateLimiter::with_limit(1000),
     });
 
     let unique = Uuid::new_v4();
