@@ -328,10 +328,7 @@ mod tests {
 
     #[test]
     fn neutralizes_csv_formula_injection_and_quotes_special_chars() {
-        assert_eq!(
-            escape_csv_cell("=CMD|' /C calc'!A0"),
-            "'=CMD|' /C calc'!A0"
-        );
+        assert_eq!(escape_csv_cell("=CMD|' /C calc'!A0"), "'=CMD|' /C calc'!A0");
         assert_eq!(escape_csv_cell("+SUM(A1:A2)"), "'+SUM(A1:A2)");
         assert_eq!(escape_csv_cell("-2+3"), "'-2+3");
         assert_eq!(escape_csv_cell("@HYPERLINK(1)"), "'@HYPERLINK(1)");
