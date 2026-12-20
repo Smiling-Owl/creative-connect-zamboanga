@@ -248,6 +248,92 @@ export interface CouncilRecordResponse {
   linkedRecords: LinkedRecordHistory[];
 }
 
+export type OpportunityState = 'draft' | 'published' | 'closed' | 'cancelled';
+
+export type ReferralState =
+  | 'interest'
+  | 'under_review'
+  | 'not_selected'
+  | 'offered'
+  | 'accepted'
+  | 'declined'
+  | 'confirmed'
+  | 'completed'
+  | 'did_not_attend'
+  | 'awaiting_follow_up'
+  | 'cancelled';
+
+export interface CouncilOpportunityDto {
+  id: string;
+  title: string;
+  kind: string;
+  providerName: string;
+  description: string;
+  eligibility: string;
+  cost: string;
+  capacity: number;
+  usedPlaces: number;
+  remainingPlaces: number;
+  deadlineDate: string;
+  deliveryLocation: string;
+  ownerName: string;
+  nextStep: string;
+  contactRoute: string;
+  state: OpportunityState;
+  cancelReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OpportunityPayload {
+  title: string;
+  kind: string;
+  providerName: string;
+  description: string;
+  eligibility: string;
+  cost: string;
+  capacity: number;
+  deadlineDate: string;
+  deliveryLocation: string;
+  ownerName: string;
+  nextStep: string;
+  contactRoute: string;
+}
+
+export interface ReferralDto {
+  id: string;
+  creativeRecordId: string;
+  creativeDisplayName: string;
+  creativeCouncilReference: string | null;
+  opportunityId: string;
+  opportunityTitle: string;
+  opportunityState: OpportunityState;
+  origin: 'interest' | 'invitation';
+  state: ReferralState;
+  practicalInstructions: string | null;
+  statusReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VerifiedCandidateDto {
+  recordId: string;
+  councilReference: string | null;
+  displayName: string;
+  domain: string;
+  subsector: string;
+  practice: string;
+  generalLocation: string;
+  isListed: boolean;
+  hasReferral: boolean;
+}
+
+export interface OpportunityReferralsResponse {
+  opportunity: CouncilOpportunityDto;
+  referrals: ReferralDto[];
+  candidates: VerifiedCandidateDto[];
+}
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -578,5 +664,113 @@ export const api = {
     fetchJson<CouncilRecordResponse>(`/api/v1/council/cases/${encodeURIComponent(caseId)}/resolve`, {
       method: 'POST',
       body: JSON.stringify(body),
+    }),
+
+  councilOpportunities: () => fetchJson<CouncilOpportunityDto[]>('/api/v1/council/opportunities'),
+
+  createOpportunity: (payload: OpportunityPayload) =>
+    fetchJson<CouncilOpportunityDto>('/api/v1/council/opportunities', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  councilOpportunity: (id: string) =>
+    fetchJson<CouncilOpportunityDto>(`/api/v1/council/opportunities/${encodeURIComponent(id)}`),
+
+  updateOpportunity: (id: string, payload: OpportunityPayload) =>
+    fetchJson<CouncilOpportunityDto>(`/api/v1/council/opportunities/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  publishOpportunity: (id: string) =>
+    fetchJson<CouncilOpportunityDto>(
+      `/api/v1/council/opportunities/${encodeURIComponent(id)}/publish`,
+      {
+        method: 'POST',
+      },
+    ),
+
+  closeOpportunity: (id: string) =>
+    fetchJson<CouncilOpportunityDto>(
+      `/api/v1/council/opportunities/${encodeURIComponent(id)}/close`,
+      {
+        method: 'POST',
+      },
+    ),
+
+  cancelOpportunity: (id: string, reason: string) =>
+    fetchJson<CouncilOpportunityDto>(
+      `/api/v1/council/opportunities/${encodeURIComponent(id)}/cancel`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      },
+    ),
+
+  opportunityReferrals: (opportunityId: string) =>
+    fetchJson<OpportunityReferralsResponse>(
+      `/api/v1/council/opportunities/${encodeURIComponent(opportunityId)}/referrals`,
+    ),
+
+  inviteCreative: (opportunityId: string, creativeRecordId: string) =>
+    fetchJson<ReferralDto>(
+      `/api/v1/council/opportunities/${encodeURIComponent(opportunityId)}/invite`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ creativeRecordId }),
+      },
+    ),
+
+  reviewReferral: (
+    referralId: string,
+    body: { decision: 'under_review' | 'offer' | 'not_selected'; reason?: string },
+  ) =>
+    fetchJson<ReferralDto>(`/api/v1/council/referrals/${encodeURIComponent(referralId)}/review`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  confirmReferral: (referralId: string, practicalInstructions: string) =>
+    fetchJson<ReferralDto>(`/api/v1/council/referrals/${encodeURIComponent(referralId)}/confirm`, {
+      method: 'POST',
+      body: JSON.stringify({ practicalInstructions }),
+    }),
+
+  recordReferralOutcome: (
+    referralId: string,
+    body: { outcome: 'completed' | 'did_not_attend' | 'awaiting_follow_up'; reason?: string },
+  ) =>
+    fetchJson<ReferralDto>(`/api/v1/council/referrals/${encodeURIComponent(referralId)}/outcome`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  myReferrals: () => fetchJson<ReferralDto[]>('/api/v1/referrals/me'),
+
+  expressInterest: (opportunityId: string) =>
+    fetchJson<ReferralDto>(`/api/v1/opportunities/${encodeURIComponent(opportunityId)}/interest`, {
+      method: 'POST',
+    }),
+
+  respondReferral: (
+    referralId: string,
+    body: { decision: 'accept' | 'decline'; reason?: string },
+  ) =>
+    fetchJson<ReferralDto>(`/api/v1/referrals/${encodeURIComponent(referralId)}/respond`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  withdrawReferral: (referralId: string, reason: string) =>
+    fetchJson<ReferralDto>(`/api/v1/referrals/${encodeURIComponent(referralId)}/withdraw`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+
+  requestOutcomeCorrection: (referralId: string, reason: string) =>
+    fetchJson<CaseDto>(`/api/v1/referrals/${encodeURIComponent(referralId)}/outcome-correction`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
     }),
 };

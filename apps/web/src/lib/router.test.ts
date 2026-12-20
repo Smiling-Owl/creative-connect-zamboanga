@@ -75,6 +75,18 @@ describe('router helpers', () => {
       path: '/council/applications/00000000-0000-0000-0000-000000000004',
       params: { id: '00000000-0000-0000-0000-000000000004' },
     });
+
+    expect(matchRoute('/council/opportunities/opp-1/edit')).toEqual({
+      name: '/council/opportunities/:id/edit',
+      path: '/council/opportunities/opp-1/edit',
+      params: { id: 'opp-1' },
+    });
+
+    expect(matchRoute('/council/referrals/opp-1')).toEqual({
+      name: '/council/referrals/:id',
+      path: '/council/referrals/opp-1',
+      params: { id: 'opp-1' },
+    });
   });
 
   it('bounds pendingOpportunityId to safe IDs and rejects arbitrary URLs', () => {
@@ -136,9 +148,23 @@ describe('router helpers', () => {
     expect(canAccessRoute('council', '/coordinator')).toBe(false);
     expect(canAccessRoute('council', '/council')).toBe(true);
     expect(canAccessRoute('council', '/council/applications/rec-1')).toBe(true);
+    expect(canAccessRoute('council', '/council/opportunities')).toBe(true);
+    expect(canAccessRoute('council', '/council/opportunities/new')).toBe(true);
+    expect(canAccessRoute('council', '/council/opportunities/opp-1/edit')).toBe(true);
+    expect(canAccessRoute('council', '/council/referrals/opp-1')).toBe(true);
+    expect(canAccessRoute('council', '/me/referrals')).toBe(false);
+
+    expect(canAccessRoute('creative', '/me/referrals')).toBe(true);
+    expect(canAccessRoute('creative', '/council/opportunities')).toBe(false);
+    expect(canAccessRoute('creative', '/council/referrals/opp-1')).toBe(false);
+
     expect(canAccessRoute('coordinator', '/council/applications/rec-1')).toBe(false);
+    expect(canAccessRoute('coordinator', '/council/opportunities')).toBe(false);
+    expect(canAccessRoute('coordinator', '/me/referrals')).toBe(false);
+
     expect(canAccessRoute('creative', '/council/applications/rec-1')).toBe(false);
     expect(canAccessRoute('guest', '/council/applications/rec-1')).toBe(false);
+    expect(canAccessRoute('guest', '/me/referrals')).toBe(false);
   });
 
   it('maps roles to default workspace routes and Vinta data-area tokens', () => {

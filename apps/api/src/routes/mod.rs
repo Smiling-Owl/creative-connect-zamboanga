@@ -1,7 +1,9 @@
 pub mod auth;
 pub mod coordinator;
 pub mod council;
+pub mod opportunities;
 pub mod records;
+pub mod referrals;
 
 use axum::extract::{Path, Query, State};
 use axum::routing::get;
@@ -33,9 +35,17 @@ use crate::routes::council::{
     CouncilRecordResponse, LinkedRecordHistory, PublicReviewPayload, ReasonPayload,
     ResolveCasePayload, ResolveDuplicatePayload,
 };
+use crate::routes::opportunities::{
+    CancelOpportunityPayload, CouncilOpportunityDto, OpportunityPayload,
+};
 use crate::routes::records::{
     AuditEventDto, CaseDto, CreateCasePayload, CreativeHomeResponse, CreativeRecordDetail,
     IntakePayload, UpdateRecordPayload, VisibilityPayload,
+};
+use crate::routes::referrals::{
+    ConfirmReferralPayload, InviteCreativePayload, OpportunityReferralsResponse,
+    RecordOutcomePayload, ReferralDto, ReferralReasonPayload, RespondReferralPayload,
+    ReviewReferralPayload, VerifiedCandidateDto,
 };
 
 #[derive(Clone)]
@@ -81,7 +91,24 @@ pub struct AppState {
         council::decline_record,
         council::review_public_content,
         council::resolve_duplicate,
-        council::resolve_case
+        council::resolve_case,
+        opportunities::list_opportunities,
+        opportunities::create_opportunity,
+        opportunities::get_opportunity,
+        opportunities::update_opportunity,
+        opportunities::publish_opportunity,
+        opportunities::close_opportunity,
+        opportunities::cancel_opportunity,
+        referrals::list_my_referrals,
+        referrals::express_interest,
+        referrals::respond_referral,
+        referrals::withdraw_referral,
+        referrals::request_outcome_correction,
+        referrals::list_opportunity_referrals,
+        referrals::invite_creative,
+        referrals::review_referral,
+        referrals::confirm_referral,
+        referrals::record_outcome
     ),
     components(schemas(
         HealthResponse,
@@ -121,6 +148,18 @@ pub struct AppState {
         PublicReviewPayload,
         ResolveDuplicatePayload,
         ResolveCasePayload,
+        CouncilOpportunityDto,
+        OpportunityPayload,
+        CancelOpportunityPayload,
+        ReferralDto,
+        VerifiedCandidateDto,
+        OpportunityReferralsResponse,
+        RespondReferralPayload,
+        ReferralReasonPayload,
+        InviteCreativePayload,
+        ReviewReferralPayload,
+        ConfirmReferralPayload,
+        RecordOutcomePayload,
         crate::error::ErrorBody
     )),
     info(
@@ -154,6 +193,8 @@ pub fn router(state: AppState) -> Router {
         .merge(records::router())
         .merge(coordinator::router())
         .merge(council::router())
+        .merge(opportunities::router())
+        .merge(referrals::router())
         .with_state(state)
 }
 

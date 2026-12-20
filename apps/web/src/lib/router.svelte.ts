@@ -11,22 +11,29 @@ export type StaticRoutePath =
   | '/apply/review'
   | '/me'
   | '/me/profile'
+  | '/me/referrals'
   | '/coordinator'
-  | '/council';
+  | '/council'
+  | '/council/opportunities'
+  | '/council/opportunities/new';
 
 export type RouteName =
   | StaticRoutePath
   | '/directory/:id'
   | '/opportunities/:id'
   | '/coordinator/records/:id'
-  | '/council/applications/:id';
+  | '/council/applications/:id'
+  | '/council/opportunities/:id/edit'
+  | '/council/referrals/:id';
 
 export type RoutePath =
   | StaticRoutePath
   | `/directory/${string}`
   | `/opportunities/${string}`
   | `/coordinator/records/${string}`
-  | `/council/applications/${string}`;
+  | `/council/applications/${string}`
+  | `/council/opportunities/${string}/edit`
+  | `/council/referrals/${string}`;
 
 export interface MatchedRoute {
   name: RouteName;
@@ -47,8 +54,11 @@ const KNOWN_STATIC_ROUTES: ReadonlySet<string> = new Set<StaticRoutePath>([
   '/apply/review',
   '/me',
   '/me/profile',
+  '/me/referrals',
   '/coordinator',
   '/council',
+  '/council/opportunities',
+  '/council/opportunities/new',
 ]);
 
 const SAFE_ROUTE_ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
@@ -118,6 +128,33 @@ export function matchRoute(raw: string): MatchedRoute {
     }
   }
 
+  if (segments.length === 3 && segments[0] === 'council' && segments[1] === 'referrals') {
+    const decodedId = decodeSegment(segments[2]);
+    if (decodedId && isSafeRouteId(decodedId)) {
+      return {
+        name: '/council/referrals/:id',
+        path: `/council/referrals/${encodeURIComponent(decodedId)}`,
+        params: { id: decodedId },
+      };
+    }
+  }
+
+  if (
+    segments.length === 4 &&
+    segments[0] === 'council' &&
+    segments[1] === 'opportunities' &&
+    segments[3] === 'edit'
+  ) {
+    const decodedId = decodeSegment(segments[2]);
+    if (decodedId && isSafeRouteId(decodedId)) {
+      return {
+        name: '/council/opportunities/:id/edit',
+        path: `/council/opportunities/${encodeURIComponent(decodedId)}/edit`,
+        params: { id: decodedId },
+      };
+    }
+  }
+
   return { name: '/', path: '/', params: {} };
 }
 
@@ -141,12 +178,17 @@ export function canAccessRoute(role: UserRole, path: RoutePath): boolean {
       return role === 'creative' || role === 'coordinator';
     case '/me':
     case '/me/profile':
+    case '/me/referrals':
       return role === 'creative';
     case '/coordinator':
     case '/coordinator/records/:id':
       return role === 'coordinator';
     case '/council':
     case '/council/applications/:id':
+    case '/council/opportunities':
+    case '/council/opportunities/new':
+    case '/council/opportunities/:id/edit':
+    case '/council/referrals/:id':
       return role === 'council';
   }
 }
@@ -194,6 +236,8 @@ export function routeTitle(path: RoutePath): string {
       return 'My home · JUNTO';
     case '/me/profile':
       return 'Profile & privacy · JUNTO';
+    case '/me/referrals':
+      return 'My referrals · JUNTO';
     case '/coordinator':
       return 'Coordinator workspace · JUNTO';
     case '/coordinator/records/:id':
@@ -202,6 +246,13 @@ export function routeTitle(path: RoutePath): string {
       return 'Council overview · JUNTO';
     case '/council/applications/:id':
       return 'Application review · JUNTO';
+    case '/council/opportunities':
+      return 'Opportunity management · JUNTO';
+    case '/council/opportunities/new':
+    case '/council/opportunities/:id/edit':
+      return 'Opportunity editor · JUNTO';
+    case '/council/referrals/:id':
+      return 'Referral tracker · JUNTO';
   }
 }
 

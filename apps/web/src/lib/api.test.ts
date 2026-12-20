@@ -595,4 +595,88 @@ describe('api client', () => {
       }),
     );
   });
+
+  it('calls Phase 6 opportunity management, referral tracker, and creative referral endpoints', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => [] })
+      .mockResolvedValueOnce({ ok: true, status: 201, json: async () => ({ id: 'opp-1', state: 'draft' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ id: 'opp-1', state: 'published' }) })
+      .mockResolvedValueOnce({ ok: true, status: 201, json: async () => ({ id: 'ref-1', state: 'interest' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ id: 'ref-1', state: 'confirmed' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ id: 'ref-1', state: 'completed' }) })
+      .mockResolvedValueOnce({ ok: true, status: 201, json: async () => ({ id: 'case-9', kind: 'outcome_correction' }) });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await api.councilOpportunities();
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/council/opportunities',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+
+    await api.createOpportunity({
+      title: 'Weaving Clinic',
+      kind: 'Workshop',
+      providerName: 'Council Desk',
+      description: 'Hands-on weaving session.',
+      eligibility: 'Verified creatives',
+      cost: 'Free',
+      capacity: 15,
+      deadlineDate: '2026-12-31',
+      deliveryLocation: 'Demo Hub A',
+      ownerName: 'Council Office',
+      nextStep: 'Express interest online.',
+      contactRoute: 'Council desk',
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/council/opportunities',
+      expect.objectContaining({ method: 'POST' }),
+    );
+
+    await api.publishOpportunity('opp-1');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      '/api/v1/council/opportunities/opp-1/publish',
+      expect.objectContaining({ method: 'POST' }),
+    );
+
+    await api.expressInterest('opp-1');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      4,
+      '/api/v1/opportunities/opp-1/interest',
+      expect.objectContaining({ method: 'POST' }),
+    );
+
+    await api.confirmReferral('ref-1', 'Arrive 15 minutes early at Hub A.');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      5,
+      '/api/v1/council/referrals/ref-1/confirm',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ practicalInstructions: 'Arrive 15 minutes early at Hub A.' }),
+      }),
+    );
+
+    await api.recordReferralOutcome('ref-1', { outcome: 'completed' });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      6,
+      '/api/v1/council/referrals/ref-1/outcome',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ outcome: 'completed' }),
+      }),
+    );
+
+    await api.requestOutcomeCorrection('ref-1', 'Signed the attendance sheet late.');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      7,
+      '/api/v1/referrals/ref-1/outcome-correction',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ reason: 'Signed the attendance sheet late.' }),
+      }),
+    );
+  });
 });

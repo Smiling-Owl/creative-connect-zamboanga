@@ -9,9 +9,22 @@
     role: UserRole;
     onNavigate: (path: RoutePath, event?: MouseEvent) => void;
     onStartAccess?: (opportunityId: string) => void;
+    onExpressInterest?: (opportunityId: string) => void;
+    interestBusy?: boolean;
+    interestSuccess?: string | null;
+    interestError?: string | null;
   }
 
-  let { opportunity, role, onNavigate, onStartAccess }: Props = $props();
+  let {
+    opportunity,
+    role,
+    onNavigate,
+    onStartAccess,
+    onExpressInterest,
+    interestBusy = false,
+    interestSuccess = null,
+    interestError = null,
+  }: Props = $props();
 
   function statusMeta(state: string): { label: string; tone: BadgeTone } {
     switch (state) {
@@ -98,15 +111,43 @@
       </div>
     </div>
   {:else if role === 'creative'}
-    <Notice tone="info" title="Creative referral interest">
-      <p>
-        You are signed in as a creative. Expressing interest directly from opportunity detail will be enabled in the
-        referrals slice.
-      </p>
-      <div class="action-row">
-        <a class="btn btn-secondary" href="/me" onclick={(e) => onNavigate('/me', e)}>Open my home</a>
-      </div>
-    </Notice>
+    <div class="opp-action-panel">
+      <h3>Express interest</h3>
+      {#if interestSuccess}
+        <Notice tone="success" title={interestSuccess}>
+          <div class="action-row">
+            <a class="btn btn-secondary" href="/me/referrals" onclick={(e) => onNavigate('/me/referrals', e)}>
+              View my referrals
+            </a>
+          </div>
+        </Notice>
+      {:else}
+        {#if interestError}
+          <Notice tone="danger" role="alert" title="Could not express interest">
+            <p>{interestError}</p>
+          </Notice>
+        {/if}
+        <p class="muted">
+          Verified creative accounts can express interest in published opportunities. The council reviews all interest
+          before offering and confirming places within capacity.
+        </p>
+        <div class="action-row">
+          {#if onExpressInterest}
+            <button
+              type="button"
+              class="btn btn-primary"
+              disabled={interestBusy}
+              onclick={() => onExpressInterest?.(opportunity.id)}
+            >
+              {interestBusy ? 'Sending interest…' : 'Express interest'}
+            </button>
+          {/if}
+          <a class="btn btn-secondary" href="/me/referrals" onclick={(e) => onNavigate('/me/referrals', e)}>
+            My referrals
+          </a>
+        </div>
+      {/if}
+    </div>
   {:else}
     <Notice tone="neutral" title="Viewing public opportunity details">
       <p>

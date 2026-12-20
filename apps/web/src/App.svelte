@@ -22,14 +22,18 @@
   import CouncilRecordView from './views/CouncilRecordView.svelte';
   import CreativeHomeView from './views/CreativeHomeView.svelte';
   import CreativeProfileView from './views/CreativeProfileView.svelte';
+  import CreativeReferralsView from './views/CreativeReferralsView.svelte';
   import DirectoryView from './views/DirectoryView.svelte';
   import GuidanceView from './views/GuidanceView.svelte';
   import IntakeReviewView from './views/IntakeReviewView.svelte';
   import IntakeView from './views/IntakeView.svelte';
   import OpportunitiesView from './views/OpportunitiesView.svelte';
   import OpportunityDetailView from './views/OpportunityDetailView.svelte';
+  import OpportunityEditorView from './views/OpportunityEditorView.svelte';
+  import OpportunityManagementView from './views/OpportunityManagementView.svelte';
   import PublicProfileView from './views/PublicProfileView.svelte';
   import RecoveryView from './views/RecoveryView.svelte';
+  import ReferralTrackerView from './views/ReferralTrackerView.svelte';
   import WelcomeView from './views/WelcomeView.svelte';
 
   let menuOpen = $state(false);
@@ -45,9 +49,9 @@
       case 'creative':
         return [
           { path: '/me', label: 'My status' },
-          { path: '/me/profile', label: 'Profile & privacy' },
-          { path: '/apply', label: 'Apply / Register' },
           { path: '/opportunities', label: 'Opportunities' },
+          { path: '/me/referrals', label: 'My referrals' },
+          { path: '/me/profile', label: 'Profile' },
           { path: '/access', label: 'Account' },
         ];
       case 'coordinator':
@@ -60,9 +64,9 @@
         ];
       case 'council':
         return [
-          { path: '/council', label: 'Council overview' },
+          { path: '/council', label: 'Review queue' },
+          { path: '/council/opportunities', label: 'Opportunities' },
           { path: '/directory', label: 'Directory' },
-          { path: '/opportunities', label: 'Opportunities' },
           { path: '/access', label: 'Account' },
         ];
       case 'guest':
@@ -102,6 +106,14 @@
     if (itemPath === '/council') {
       return (
         currentMatch.name === '/council' || currentMatch.name === '/council/applications/:id'
+      );
+    }
+    if (itemPath === '/council/opportunities') {
+      return (
+        currentMatch.name === '/council/opportunities' ||
+        currentMatch.name === '/council/opportunities/new' ||
+        currentMatch.name === '/council/opportunities/:id/edit' ||
+        currentMatch.name === '/council/referrals/:id'
       );
     }
     return currentMatch.name === itemPath;
@@ -252,6 +264,8 @@
       <CreativeHomeView onNavigate={go} />
     {:else if currentMatch.name === '/me/profile'}
       <CreativeProfileView {taxonomy} onNavigate={go} />
+    {:else if currentMatch.name === '/me/referrals'}
+      <CreativeReferralsView onNavigate={go} />
     {:else if currentMatch.name === '/coordinator'}
       <CoordinatorWorkspaceView onNavigate={go} />
     {:else if currentMatch.name === '/coordinator/records/:id' && currentMatch.params.id}
@@ -260,6 +274,14 @@
       <CouncilQueueView onNavigate={go} />
     {:else if currentMatch.name === '/council/applications/:id' && currentMatch.params.id}
       <CouncilRecordView recordId={currentMatch.params.id} onNavigate={go} />
+    {:else if currentMatch.name === '/council/opportunities'}
+      <OpportunityManagementView onNavigate={go} />
+    {:else if currentMatch.name === '/council/opportunities/new'}
+      <OpportunityEditorView onNavigate={go} />
+    {:else if currentMatch.name === '/council/opportunities/:id/edit' && currentMatch.params.id}
+      <OpportunityEditorView opportunityId={currentMatch.params.id} onNavigate={go} />
+    {:else if currentMatch.name === '/council/referrals/:id' && currentMatch.params.id}
+      <ReferralTrackerView opportunityId={currentMatch.params.id} onNavigate={go} />
     {/if}
   </main>
 

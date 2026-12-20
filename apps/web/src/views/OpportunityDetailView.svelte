@@ -16,11 +16,16 @@
   let loading = $state(true);
   let notFound = $state(false);
   let errorMessage = $state<string | null>(null);
+  let interestBusy = $state(false);
+  let interestSuccess = $state<string | null>(null);
+  let interestError = $state<string | null>(null);
 
   async function loadOpportunity(id: string) {
     loading = true;
     notFound = false;
     errorMessage = null;
+    interestSuccess = null;
+    interestError = null;
     opportunity = null;
     try {
       opportunity = await api.opportunityDetail(id);
@@ -40,6 +45,23 @@
 
   function handleStartAccess(id: string) {
     router.setPendingOpportunity(id);
+  }
+
+  async function handleExpressInterest(id: string) {
+    interestBusy = true;
+    interestError = null;
+    interestSuccess = null;
+    try {
+      await api.expressInterest(id);
+      interestSuccess = 'Interest sent — waiting for council review.';
+    } catch (err) {
+      interestError =
+        err instanceof ApiClientError
+          ? err.message
+          : 'Unable to submit your interest right now.';
+    } finally {
+      interestBusy = false;
+    }
   }
 
   $effect(() => {
@@ -80,6 +102,10 @@
       role={auth.role}
       {onNavigate}
       onStartAccess={handleStartAccess}
+      onExpressInterest={(id) => void handleExpressInterest(id)}
+      {interestBusy}
+      {interestSuccess}
+      {interestError}
     />
   {/if}
 </section>
