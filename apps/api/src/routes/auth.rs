@@ -3,21 +3,26 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use axum_extra::extract::cookie::{Cookie, CookieJar};
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::auth::{
-    build_clear_session_cookie, build_session_cookie, create_session, hash_password, hash_token,
-    is_unique_violation, normalize_email, sanitize_device_label, validate_display_name,
-    validate_password, verify_password, AuthUser, AuthenticatedSession, SESSION_COOKIE_NAME,
+    build_clear_session_cookie, build_session_cookie, create_session, generate_token,
+    hash_password, hash_token, is_unique_violation, normalize_email, sanitize_device_label,
+    validate_display_name, validate_password, verify_password, AuthUser, AuthenticatedSession,
+    SESSION_COOKIE_NAME,
 };
 use crate::domain::audit::{append_audit_event, AuditEntityType, AuditEventInput};
 use crate::domain::policy::{can, Action, Role, Target};
 use crate::error::ApiError;
+use crate::jobs::{enqueue_job, JOB_SEND_EMAIL};
 use crate::routes::AppState;
 use crate::security::client_key;
+
+const PASSWORD_RESET_TTL_HOURS: i64 = 1;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -28,6 +33,15 @@ pub fn router() -> Router<AppState> {
         .route("/api/v1/auth/sessions", get(list_sessions))
         .route("/api/v1/auth/sessions/{id}", delete(revoke_session))
         .route("/api/v1/auth/claim", post(claim_account))
+        .route("/api/v1/auth/accept-staff-invite", post(accept_staff_invite))
+        .route(
+            "/api/v1/auth/password-reset/request",
+            post(request_password_reset),
+        )
+        .route(
+            "/api/v1/auth/password-reset/confirm",
+            post(confirm_password_reset),
+        )
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -53,6 +67,32 @@ pub struct ClaimRequest {
     pub email: String,
     pub password: String,
     pub display_name: Option<String>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AcceptStaffInviteRequest {
+    pub token: String,
+    pub password: String,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PasswordResetRequestPayload {
+    pub email: String,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PasswordResetConfirmPayload {
+    pub token: String,
+    pub new_password: String,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct MessageResponse {
+    pub message: String,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -591,4 +631,335 @@ pub async fn claim_account(
 
     let updated_jar = jar.add(build_session_cookie(raw_session_token, state.cookie_secure));
     Ok((updated_jar, Json(auth_user)))
+}
+
+#[derive(sqlx::FromRow)]
+struct StaffInviteRow {
+    id: Uuid,
+    email: String,
+    display_name: String,
+    role: String,
+    site_id: Option<Uuid>,
+    expires_at: DateTime<Utc>,
+    accepted_at: Option<DateTime<Utc>>,
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/accept-staff-invite",
+    request_body = AcceptStaffInviteRequest,
+    responses(
+        (status = 201, description = "Staff account created and session started", body = AuthUser),
+        (status = 400, description = "Invalid, expired, or already-used invite token", body = crate::error::ErrorBody),
+        (status = 409, description = "Email already registered", body = crate::error::ErrorBody),
+        (status = 429, description = "Rate limit exceeded", body = crate::error::ErrorBody)
+    )
+)]
+pub async fn accept_staff_invite(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    jar: CookieJar,
+    Json(req): Json<AcceptStaffInviteRequest>,
+) -> Result<(StatusCode, CookieJar, Json<AuthUser>), ApiError> {
+    if !state.rate_limiter.check(&client_key(&headers)) {
+        return Err(ApiError::RateLimited);
+    }
+
+    let raw_token = req.token.trim();
+    if raw_token.is_empty() {
+        return Err(ApiError::BadRequest(
+            "Enter a valid staff invitation token.".to_string(),
+        ));
+    }
+    validate_password(&req.password)?;
+    let password_hash = hash_password(&req.password)?;
+    let token_hash = hash_token(raw_token);
+
+    let mut tx = state.pool.begin().await?;
+    let invite = sqlx::query_as::<_, StaffInviteRow>(
+        r#"
+        SELECT id, email, display_name, role, site_id, expires_at, accepted_at
+        FROM staff_invitations
+        WHERE token_hash = $1
+        FOR UPDATE
+        "#,
+    )
+    .bind(&token_hash)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(|| ApiError::BadRequest("Invalid or expired invitation token.".to_string()))?;
+
+    if invite.accepted_at.is_some() || invite.expires_at <= Utc::now() {
+        return Err(ApiError::BadRequest(
+            "This staff invitation has expired or was already used.".to_string(),
+        ));
+    }
+
+    let user_row = sqlx::query_as::<_, UserRow>(
+        r#"
+        INSERT INTO users (email, password_hash, display_name, role, site_id)
+        VALUES ($1, $2, $3, $4, $5)
+        RETURNING id, email, password_hash, display_name, role, site_id
+        "#,
+    )
+    .bind(&invite.email)
+    .bind(&password_hash)
+    .bind(&invite.display_name)
+    .bind(&invite.role)
+    .bind(invite.site_id)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|err| {
+        if is_unique_violation(&err) {
+            ApiError::Conflict("An account with this email already exists.".to_string())
+        } else {
+            ApiError::Database(err)
+        }
+    })?;
+
+    let auth_user = user_row.into_auth_user()?;
+
+    sqlx::query("UPDATE staff_invitations SET accepted_at = now() WHERE id = $1")
+        .bind(invite.id)
+        .execute(&mut *tx)
+        .await?;
+
+    append_audit_event(
+        &mut tx,
+        AuditEventInput {
+            actor_id: Some(auth_user.id),
+            actor_role: auth_user.role.as_str(),
+            via_coordinator_id: None,
+            entity_type: AuditEntityType::Account,
+            entity_id: auth_user.id,
+            action: "staff_invite_accepted",
+            from_state: Some("invited"),
+            to_state: Some("active"),
+            reason: None,
+        },
+    )
+    .await?;
+
+    let (_session_id, raw_session_token) = create_session(&mut tx, auth_user.id, "browser").await?;
+
+    tx.commit().await?;
+
+    let updated_jar = jar.add(build_session_cookie(raw_session_token, state.cookie_secure));
+    Ok((StatusCode::CREATED, updated_jar, Json(auth_user)))
+}
+
+#[derive(sqlx::FromRow)]
+struct ResetUserRow {
+    id: Uuid,
+    email: String,
+    role: String,
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/password-reset/request",
+    request_body = PasswordResetRequestPayload,
+    responses(
+        (status = 200, description = "Generic reset response (prevents email enumeration)", body = MessageResponse),
+        (status = 429, description = "Rate limit exceeded", body = crate::error::ErrorBody)
+    )
+)]
+pub async fn request_password_reset(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<PasswordResetRequestPayload>,
+) -> Result<Json<MessageResponse>, ApiError> {
+    if !state.rate_limiter.check(&client_key(&headers)) {
+        return Err(ApiError::RateLimited);
+    }
+
+    let generic = MessageResponse {
+        message: "If an account matches that email, a password reset notice has been queued."
+            .to_string(),
+    };
+
+    let Ok(email) = normalize_email(&req.email) else {
+        return Ok(Json(generic));
+    };
+
+    let user = sqlx::query_as::<_, ResetUserRow>(
+        r#"
+        SELECT id, email, role
+        FROM users
+        WHERE lower(email) = $1
+          AND is_active = true
+        "#,
+    )
+    .bind(&email)
+    .fetch_optional(&state.pool)
+    .await?;
+
+    let Some(user) = user else {
+        return Ok(Json(generic));
+    };
+
+    let raw_token = generate_token();
+    let token_hash = hash_token(&raw_token);
+    let expires_at = Utc::now() + Duration::hours(PASSWORD_RESET_TTL_HOURS);
+
+    let mut tx = state.pool.begin().await?;
+    sqlx::query(
+        r#"
+        INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
+        VALUES ($1, $2, $3)
+        "#,
+    )
+    .bind(user.id)
+    .bind(&token_hash)
+    .bind(expires_at)
+    .execute(&mut *tx)
+    .await?;
+
+    let _ = enqueue_job(
+        &mut tx,
+        JOB_SEND_EMAIL,
+        json!({
+            "to": user.email,
+            "subject": "JUNTO: Password reset",
+            "text": format!("Use this one-time password reset token within 1 hour: {raw_token}")
+        }),
+        None,
+    )
+    .await?;
+
+    append_audit_event(
+        &mut tx,
+        AuditEventInput {
+            actor_id: Some(user.id),
+            actor_role: &user.role,
+            via_coordinator_id: None,
+            entity_type: AuditEntityType::Account,
+            entity_id: user.id,
+            action: "password_reset_requested",
+            from_state: None,
+            to_state: None,
+            reason: None,
+        },
+    )
+    .await?;
+
+    tx.commit().await?;
+    Ok(Json(generic))
+}
+
+#[derive(sqlx::FromRow)]
+struct ResetTokenRow {
+    id: Uuid,
+    user_id: Uuid,
+    expires_at: DateTime<Utc>,
+    used_at: Option<DateTime<Utc>>,
+    role: String,
+    is_active: bool,
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/password-reset/confirm",
+    request_body = PasswordResetConfirmPayload,
+    responses(
+        (status = 200, description = "Password updated and existing sessions revoked", body = MessageResponse),
+        (status = 400, description = "Invalid, expired, or already-used reset token", body = crate::error::ErrorBody),
+        (status = 429, description = "Rate limit exceeded", body = crate::error::ErrorBody)
+    )
+)]
+pub async fn confirm_password_reset(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<PasswordResetConfirmPayload>,
+) -> Result<Json<MessageResponse>, ApiError> {
+    if !state.rate_limiter.check(&client_key(&headers)) {
+        return Err(ApiError::RateLimited);
+    }
+
+    let raw_token = req.token.trim();
+    if raw_token.is_empty() {
+        return Err(ApiError::BadRequest(
+            "Enter a valid password reset token.".to_string(),
+        ));
+    }
+    validate_password(&req.new_password)?;
+    let new_hash = hash_password(&req.new_password)?;
+    let token_hash = hash_token(raw_token);
+
+    let mut tx = state.pool.begin().await?;
+    let reset = sqlx::query_as::<_, ResetTokenRow>(
+        r#"
+        SELECT prt.id,
+               prt.user_id,
+               prt.expires_at,
+               prt.used_at,
+               u.role,
+               u.is_active
+        FROM password_reset_tokens prt
+        INNER JOIN users u ON u.id = prt.user_id
+        WHERE prt.token_hash = $1
+        FOR UPDATE OF prt, u
+        "#,
+    )
+    .bind(&token_hash)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(|| ApiError::BadRequest("Invalid or expired password reset token.".to_string()))?;
+
+    if !reset.is_active || reset.used_at.is_some() || reset.expires_at <= Utc::now() {
+        return Err(ApiError::BadRequest(
+            "This password reset token has expired or was already used.".to_string(),
+        ));
+    }
+
+    sqlx::query(
+        r#"
+        UPDATE users
+        SET password_hash = $1,
+            updated_at = now()
+        WHERE id = $2
+        "#,
+    )
+    .bind(&new_hash)
+    .bind(reset.user_id)
+    .execute(&mut *tx)
+    .await?;
+
+    sqlx::query("UPDATE password_reset_tokens SET used_at = now() WHERE id = $1")
+        .bind(reset.id)
+        .execute(&mut *tx)
+        .await?;
+
+    sqlx::query(
+        r#"
+        UPDATE sessions
+        SET revoked_at = now()
+        WHERE user_id = $1
+          AND revoked_at IS NULL
+        "#,
+    )
+    .bind(reset.user_id)
+    .execute(&mut *tx)
+    .await?;
+
+    append_audit_event(
+        &mut tx,
+        AuditEventInput {
+            actor_id: Some(reset.user_id),
+            actor_role: &reset.role,
+            via_coordinator_id: None,
+            entity_type: AuditEntityType::Account,
+            entity_id: reset.user_id,
+            action: "password_reset_completed",
+            from_state: None,
+            to_state: Some("active"),
+            reason: None,
+        },
+    )
+    .await?;
+
+    tx.commit().await?;
+    Ok(Json(MessageResponse {
+        message: "Password updated. Sign in with your new password.".to_string(),
+    }))
 }
