@@ -4,12 +4,14 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::{DateTime, Utc};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use sqlx::PgPool;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::auth::{AuthenticatedSession, OptionalSession};
+use crate::domain::audit::{append_audit_event, AuditEntityType, AuditEventInput};
 use crate::domain::media::{process_upload, MAX_UPLOAD_BYTES};
 use crate::domain::policy::{can, Action, Role, Target};
 use crate::error::ApiError;
@@ -22,6 +24,11 @@ pub fn router() -> Router<AppState> {
         .route("/api/v1/uploads", post(upload_evidence))
         .route("/api/v1/uploads/{id}/url", get(get_upload_url))
         .route("/api/v1/uploads/{id}/download", get(download_upload))
+        .route("/api/v1/records/{id}/uploads", get(list_record_uploads))
+        .route(
+            "/api/v1/council/uploads/{id}/takedown",
+            post(takedown_upload),
+        )
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
@@ -41,6 +48,20 @@ pub struct UploadDto {
 pub struct PresignedUrlDto {
     pub url: String,
     pub expires_in_seconds: u64,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TakedownUploadPayload {
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TakedownUploadResponse {
+    pub id: Uuid,
+    pub taken_down_at: DateTime<Utc>,
+    pub reason: String,
 }
 
 #[derive(sqlx::FromRow)]
@@ -313,6 +334,7 @@ pub async fn get_upload_url(
                content_type, size_bytes, exif_stripped, approved_for_public, created_at
         FROM evidence_uploads
         WHERE id = $1
+          AND taken_down_at IS NULL
         "#,
     )
     .bind(id)
@@ -356,6 +378,7 @@ pub async fn download_upload(
                content_type, size_bytes, exif_stripped, approved_for_public, created_at
         FROM evidence_uploads
         WHERE id = $1
+          AND taken_down_at IS NULL
         "#,
     )
     .bind(id)
@@ -384,4 +407,228 @@ pub async fn download_upload(
         bytes,
     )
         .into_response())
+}
+
+#[derive(sqlx::FromRow)]
+struct RecordAccessRow {
+    user_id: Option<Uuid>,
+    intake_site_id: Option<Uuid>,
+    evidence_items: Value,
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/records/{id}/uploads",
+    params(
+        ("id" = Uuid, Path, description = "Creative record ID")
+    ),
+    responses(
+        (status = 200, description = "Active evidence uploads linked to the creative record", body = [UploadDto]),
+        (status = 401, description = "Not authenticated", body = crate::error::ErrorBody),
+        (status = 403, description = "Not permitted to view this record's uploads", body = crate::error::ErrorBody),
+        (status = 404, description = "Record not found", body = crate::error::ErrorBody)
+    )
+)]
+pub async fn list_record_uploads(
+    State(state): State<AppState>,
+    session: AuthenticatedSession,
+    Path(record_id): Path<Uuid>,
+) -> Result<Json<Vec<UploadDto>>, ApiError> {
+    let rec = sqlx::query_as::<_, RecordAccessRow>(
+        r#"
+        SELECT user_id, intake_site_id, evidence_items
+        FROM creative_records
+        WHERE id = $1
+        "#,
+    )
+    .bind(record_id)
+    .fetch_optional(&state.pool)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+
+    let allowed = can(
+        &session.actor(),
+        Action::ViewCreativeRecord,
+        &Target {
+            owner_user_id: rec.user_id,
+            site_id: rec.intake_site_id,
+        },
+    );
+    if !allowed {
+        return Err(ApiError::Forbidden);
+    }
+
+    let item_ids: Vec<Uuid> = serde_json::from_value::<Vec<Value>>(rec.evidence_items)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|item| item.get("id").and_then(Value::as_str).map(ToString::to_string))
+        .filter_map(|raw| Uuid::parse_str(raw.trim()).ok())
+        .collect();
+
+    let rows = sqlx::query_as::<_, UploadRow>(
+        r#"
+        SELECT id, owner_user_id, creative_record_id, object_key, original_filename,
+               content_type, size_bytes, exif_stripped, approved_for_public, created_at
+        FROM evidence_uploads
+        WHERE taken_down_at IS NULL
+          AND (creative_record_id = $1 OR id = ANY($2))
+        ORDER BY created_at DESC
+        "#,
+    )
+    .bind(record_id)
+    .bind(&item_ids)
+    .fetch_all(&state.pool)
+    .await?;
+
+    Ok(Json(rows.into_iter().map(UploadRow::into_dto).collect()))
+}
+
+#[derive(sqlx::FromRow)]
+struct TakedownLockRow {
+    id: Uuid,
+    creative_record_id: Option<Uuid>,
+    object_key: String,
+    taken_down_at: Option<DateTime<Utc>>,
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/council/uploads/{id}/takedown",
+    params(
+        ("id" = Uuid, Path, description = "Upload ID")
+    ),
+    request_body = TakedownUploadPayload,
+    responses(
+        (status = 200, description = "Upload taken down, unlinked from record, audited, and deleted from storage", body = TakedownUploadResponse),
+        (status = 400, description = "Takedown reason is required", body = crate::error::ErrorBody),
+        (status = 401, description = "Not authenticated", body = crate::error::ErrorBody),
+        (status = 403, description = "Council role required", body = crate::error::ErrorBody),
+        (status = 404, description = "Upload not found", body = crate::error::ErrorBody),
+        (status = 409, description = "Upload was already taken down", body = crate::error::ErrorBody)
+    )
+)]
+pub async fn takedown_upload(
+    State(state): State<AppState>,
+    session: AuthenticatedSession,
+    Path(upload_id): Path<Uuid>,
+    Json(req): Json<TakedownUploadPayload>,
+) -> Result<Json<TakedownUploadResponse>, ApiError> {
+    if session.user.role != Role::Council {
+        return Err(ApiError::Forbidden);
+    }
+
+    let reason = req.reason.trim();
+    if reason.is_empty() {
+        return Err(ApiError::BadRequest(
+            "Provide a clear reason before taking down an upload.".to_string(),
+        ));
+    }
+
+    let mut tx = state.pool.begin().await?;
+    let row = sqlx::query_as::<_, TakedownLockRow>(
+        r#"
+        SELECT id, creative_record_id, object_key, taken_down_at
+        FROM evidence_uploads
+        WHERE id = $1
+        FOR UPDATE
+        "#,
+    )
+    .bind(upload_id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+
+    if row.taken_down_at.is_some() {
+        return Err(ApiError::Conflict(
+            "This upload has already been taken down.".to_string(),
+        ));
+    }
+
+    let taken_down_at: DateTime<Utc> = sqlx::query_scalar(
+        r#"
+        UPDATE evidence_uploads
+        SET taken_down_at = now(),
+            takedown_reason = $1,
+            taken_down_by_user_id = $2
+        WHERE id = $3
+        RETURNING taken_down_at
+        "#,
+    )
+    .bind(reason)
+    .bind(session.user.id)
+    .bind(row.id)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    let upload_id_str = row.id.to_string();
+    let linked_record_ids: Vec<Uuid> = sqlx::query_scalar(
+        r#"
+        SELECT id
+        FROM creative_records
+        WHERE id = $1
+           OR EXISTS (
+               SELECT 1
+               FROM jsonb_array_elements(evidence_items) AS item
+               WHERE item->>'id' = $2
+           )
+        FOR UPDATE
+        "#,
+    )
+    .bind(row.creative_record_id)
+    .bind(&upload_id_str)
+    .fetch_all(&mut *tx)
+    .await?;
+
+    for rec_id in &linked_record_ids {
+        sqlx::query(
+            r#"
+            UPDATE creative_records
+            SET evidence_items = COALESCE(
+                    (
+                        SELECT jsonb_agg(item)
+                        FROM jsonb_array_elements(evidence_items) AS item
+                        WHERE item->>'id' <> $1
+                    ),
+                    '[]'::jsonb
+                ),
+                updated_at = now()
+            WHERE id = $2
+            "#,
+        )
+        .bind(&upload_id_str)
+        .bind(rec_id)
+        .execute(&mut *tx)
+        .await?;
+    }
+
+    let audit_entity_id = row
+        .creative_record_id
+        .or_else(|| linked_record_ids.first().copied())
+        .unwrap_or(row.id);
+
+    append_audit_event(
+        &mut tx,
+        AuditEventInput {
+            actor_id: Some(session.user.id),
+            actor_role: session.user.role.as_str(),
+            via_coordinator_id: None,
+            entity_type: AuditEntityType::CreativeRecord,
+            entity_id: audit_entity_id,
+            action: "upload_taken_down",
+            from_state: Some("active"),
+            to_state: Some("taken_down"),
+            reason: Some(reason),
+        },
+    )
+    .await?;
+
+    tx.commit().await?;
+
+    state.storage.delete(&row.object_key).await?;
+
+    Ok(Json(TakedownUploadResponse {
+        id: row.id,
+        taken_down_at,
+        reason: reason.to_string(),
+    }))
 }

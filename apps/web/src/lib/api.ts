@@ -504,6 +504,12 @@ export interface MessageResponse {
   message: string;
 }
 
+export interface TakedownUploadResponse {
+  id: string;
+  takenDownAt: string;
+  reason: string;
+}
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -1043,4 +1049,16 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  recordUploads: (recordId: string) =>
+    fetchJson<UploadDto[]>(`/api/v1/records/${encodeURIComponent(recordId)}/uploads`),
+
+  takedownUpload: (uploadId: string, reason: string) =>
+    fetchJson<TakedownUploadResponse>(
+      `/api/v1/council/uploads/${encodeURIComponent(uploadId)}/takedown`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      },
+    ),
 };

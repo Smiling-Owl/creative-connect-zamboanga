@@ -64,7 +64,9 @@ use crate::routes::referrals::{
     RecordOutcomePayload, ReferralDto, ReferralReasonPayload, RespondReferralPayload,
     ReviewReferralPayload, VerifiedCandidateDto,
 };
-use crate::routes::uploads::{PresignedUrlDto, UploadDto};
+use crate::routes::uploads::{
+    PresignedUrlDto, TakedownUploadPayload, TakedownUploadResponse, UploadDto,
+};
 use crate::security::{security_headers_middleware, AuthRateLimiter};
 use crate::storage::ObjectStorage;
 
@@ -140,6 +142,8 @@ pub struct AppState {
         uploads::upload_evidence,
         uploads::get_upload_url,
         uploads::download_upload,
+        uploads::list_record_uploads,
+        uploads::takedown_upload,
         exports::export_records_csv,
         exports::export_referrals_csv,
         admin::list_sites,
@@ -219,6 +223,8 @@ pub struct AppState {
         JobSummaryDto,
         UploadDto,
         PresignedUrlDto,
+        TakedownUploadPayload,
+        TakedownUploadResponse,
         SiteDto,
         StaffMemberDto,
         PendingStaffInviteDto,

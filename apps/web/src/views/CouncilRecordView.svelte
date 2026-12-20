@@ -4,6 +4,7 @@
     ApiClientError,
     type CaseDto,
     type CouncilRecordResponse,
+    type UploadDto,
   } from '../lib/api';
   import { projectRecordPreview } from '../lib/intakeDraft.svelte';
   import type { RoutePath } from '../lib/router.svelte';
@@ -47,6 +48,12 @@
   // Per-case resolution notes keyed by case ID
   let caseNotes = $state<Record<string, string>>({});
 
+  // Uploaded evidence files & takedown state
+  let uploads = $state<UploadDto[]>([]);
+  let uploadUrls = $state<Record<string, string>>({});
+  let takedownReasons = $state<Record<string, string>>({});
+  let openingUploadId = $state<string | null>(null);
+
   const preview = $derived(detail ? projectRecordPreview(detail.record) : null);
   const canApprove = $derived(
     detail !== null &&
@@ -59,8 +66,12 @@
     loading = true;
     loadError = null;
     try {
-      const resp = await api.councilRecord(id);
+      const [resp, uploadList] = await Promise.all([
+        api.councilRecord(id),
+        api.recordUploads(id).catch(() => [] as UploadDto[]),
+      ]);
       detail = resp;
+      uploads = uploadList;
       internalNotes = resp.record.internalNotes;
     } catch (err) {
       loadError =
@@ -70,6 +81,39 @@
     } finally {
       loading = false;
     }
+  }
+
+  async function handleOpenUpload(uploadId: string) {
+    openingUploadId = uploadId;
+    actionError = null;
+    try {
+      const resp = await api.getUploadUrl(uploadId);
+      uploadUrls = { ...uploadUrls, [uploadId]: resp.url };
+    } catch (err) {
+      actionError =
+        err instanceof ApiClientError ? err.message : 'Unable to open uploaded sample.';
+    } finally {
+      openingUploadId = null;
+    }
+  }
+
+  async function handleTakedown(event: SubmitEvent, upload: UploadDto) {
+    event.preventDefault();
+    const reason = (takedownReasons[upload.id] ?? '').trim();
+    if (!reason) {
+      actionError = 'Enter a reason before taking down an uploaded file.';
+      return;
+    }
+    await runAction(async () => {
+      await api.takedownUpload(upload.id, reason);
+      takedownReasons = { ...takedownReasons, [upload.id]: '' };
+    }, `Took down "${upload.originalFilename}" and recorded the action in the audit timeline.`);
+  }
+
+  function formatBytes(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   }
 
   async function runAction(fn: () => Promise<void>, successText: string) {
@@ -325,6 +369,84 @@
         {/each}
       </ul>
     </article>
+
+    <section class="public-card panel-stack" aria-labelledby="m02-uploads-heading">
+      <h2 id="m02-uploads-heading">Uploaded evidence files ({uploads.length})</h2>
+      {#if uploads.length === 0}
+        <p class="muted">No active uploaded files attached to this record.</p>
+      {:else}
+        <ul class="record-list">
+          {#each uploads as upload (upload.id)}
+            <li class="panel-stack">
+              <div class="record-heading">
+                <div>
+                  <strong>{upload.originalFilename}</strong>
+                  <p class="muted">
+                    {upload.contentType} · {formatBytes(upload.sizeBytes)}
+                  </p>
+                </div>
+                <div class="badge-row">
+                  <Badge
+                    label={upload.exifStripped ? 'EXIF stripped' : 'Document / no EXIF'}
+                    tone={upload.exifStripped ? 'success' : 'neutral'}
+                  />
+                  <Badge
+                    label={upload.approvedForPublic ? 'Public-approved' : 'Private'}
+                    tone={upload.approvedForPublic ? 'info' : 'neutral'}
+                  />
+                </div>
+              </div>
+
+              <div class="action-row">
+                {#if uploadUrls[upload.id]}
+                  <a
+                    class="btn btn-secondary"
+                    href={uploadUrls[upload.id]}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Download / view sample
+                  </a>
+                {:else}
+                  <button
+                    type="button"
+                    class="btn btn-secondary"
+                    disabled={openingUploadId === upload.id}
+                    onclick={() => void handleOpenUpload(upload.id)}
+                  >
+                    {openingUploadId === upload.id ? 'Preparing link…' : 'Open sample'}
+                  </button>
+                {/if}
+              </div>
+
+              <form class="decision-subpanel" novalidate onsubmit={(e) => void handleTakedown(e, upload)}>
+                <label class="field-inline" for={`takedown-${upload.id}`}>
+                  <span>Take down reason (required; removes file and logs audit event)</span>
+                  <input
+                    id={`takedown-${upload.id}`}
+                    type="text"
+                    required
+                    placeholder="e.g., Contains personal ID document"
+                    value={takedownReasons[upload.id] ?? ''}
+                    oninput={(e) => {
+                      takedownReasons = {
+                        ...takedownReasons,
+                        [upload.id]: (e.currentTarget as HTMLInputElement).value,
+                      };
+                    }}
+                  />
+                </label>
+                <div class="action-row">
+                  <button type="submit" class="btn btn-danger" disabled={actionBusy}>
+                    Take down upload
+                  </button>
+                </div>
+              </form>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
 
     {#if preview}
       <section aria-labelledby="m02-preview-heading">

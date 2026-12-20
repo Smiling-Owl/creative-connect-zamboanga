@@ -903,4 +903,38 @@ describe('api client', () => {
       }),
     );
   });
+
+  it('calls Milestone 3A Wave 2 recordUploads and takedownUpload endpoints', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => [] })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          id: 'up-1',
+          takenDownAt: '2026-12-21T01:30:00Z',
+          reason: 'Contains personal ID',
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const list = await api.recordUploads('rec-1');
+    expect(list).toEqual([]);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/records/rec-1/uploads',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+
+    const takenDown = await api.takedownUpload('up-1', 'Contains personal ID');
+    expect(takenDown.reason).toBe('Contains personal ID');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/council/uploads/up-1/takedown',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ reason: 'Contains personal ID' }),
+      }),
+    );
+  });
 });

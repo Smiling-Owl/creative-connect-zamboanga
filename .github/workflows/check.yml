@@ -172,3 +172,45 @@ jobs:
           path: apps/web/test-results/
           retention-days: 7
           if-no-files-found: ignore
+
+  packaging:
+    name: Docker & Backup/Restore Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: junto
+          POSTGRES_PASSWORD: junto_dev_password
+          POSTGRES_DB: junto_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U junto -d junto_dev"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://junto:junto_dev_password@localhost:5432/junto_dev
+      ADMIN_DATABASE_URL: postgres://junto:junto_dev_password@localhost:5432/postgres
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-client
+
+      - name: Apply migrations and verify backup/restore scripts
+        run: |
+          for f in apps/api/migrations/*.sql; do
+            echo "Applying $f..."
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
+          done
+          bash scripts/backup-postgres.sh /tmp/junto-ci.dump
+          bash scripts/verify-restore.sh /tmp/junto-ci.dump
+
+      - name: Build web production Docker image
+        run: docker build -f apps/web/Dockerfile apps/web

@@ -83,6 +83,7 @@ GitHub Actions runs both `.github/workflows/check.yml` (on pushes) and `.github/
 - **Durable Background Jobs & Notifiers**: PostgreSQL `FOR UPDATE SKIP LOCKED` queue (`jobs` table) with exponential backoff and `dead_letter` handling, supporting `noop` (default in dev/CI), `resend` (email), and `semaphore` (PH SMS).
 - **Audited Council CSV Exports**: `GET /api/v1/council/export/records.csv` and `/referrals.csv` neutralize spreadsheet formula injection, exclude internal notes, and record every export in `audit_events`.
 - **Security Hardening & Production Packaging**: HTTP security headers middleware, per-client sliding-window auth rate limiting (`AUTH_RATE_LIMIT_PER_MIN`), multi-stage `apps/api/Dockerfile` & `apps/web/Dockerfile` (`nginx.conf`), `docker-compose.prod.yml`, and `scripts/backup-postgres.sh` / `scripts/verify-restore.sh`.
+- **Staff Admin, Password Reset, & Upload Takedown (Milestone 3A)**: Council site/staff management (`/council/admin`), staff invitations (`/access` Staff invite tab), remote device-session revocation, real password reset (`/access/recover` with zero email enumeration), daily scheduled overdue/refresh digests, and audited upload takedowns (`POST /api/v1/council/uploads/{id}/takedown`).
 
 ## Boundaries & Current Scope
 

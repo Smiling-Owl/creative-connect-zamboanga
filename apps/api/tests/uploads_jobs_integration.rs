@@ -393,3 +393,230 @@ async fn jobs_queue_succeeds_retries_dead_letters_and_council_jobs_endpoint_is_r
     let jobs_json = read_json(ok_res.into_body()).await;
     assert!(!jobs_json.as_array().unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn record_uploads_listing_and_council_takedown_flow() {
+    let Some(pool) = setup_test_pool().await else {
+        return;
+    };
+
+    let app = routes::router(AppState {
+        pool: pool.clone(),
+        cookie_secure: false,
+        storage: ObjectStorage::local_temp(),
+        rate_limiter: AuthRateLimiter::with_limit(1000),
+    });
+
+    let unique = Uuid::new_v4();
+    let pw = "demo-password-1234";
+    let pw_hash = hash_password(pw).unwrap();
+
+    let owner_id = Uuid::new_v4();
+    let other_id = Uuid::new_v4();
+    let council_id = Uuid::new_v4();
+    let record_id = Uuid::new_v4();
+
+    let owner_email = format!("td-owner-{unique}@demo.invalid");
+    let other_email = format!("td-other-{unique}@demo.invalid");
+    let council_email = format!("td-council-{unique}@demo.invalid");
+
+    for (uid, email, role) in [
+        (owner_id, &owner_email, "creative"),
+        (other_id, &other_email, "creative"),
+        (council_id, &council_email, "council"),
+    ] {
+        sqlx::query(
+            r#"
+            INSERT INTO users (id, email, password_hash, display_name, role)
+            VALUES ($1, $2, $3, 'Takedown Tester (fictional)', $4)
+            "#,
+        )
+        .bind(uid)
+        .bind(email)
+        .bind(&pw_hash)
+        .bind(role)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+
+    let owner_cookie = login_user(&app, &owner_email, pw).await;
+    let other_cookie = login_user(&app, &other_email, pw).await;
+    let council_cookie = login_user(&app, &council_email, pw).await;
+
+    // Upload PNG first (without creativeRecordId, simulating intake Step 3 before submit)
+    let mut png = vec![0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+    png.extend_from_slice(&png_chunk(b"IHDR", &[0u8; 13]));
+    png.extend_from_slice(&png_chunk(b"IEND", &[]));
+
+    let boundary = "junto-takedown-boundary";
+    let body = multipart_file_body(boundary, "evidence.png", &png);
+    let upload_res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/uploads")
+                .header(
+                    header::CONTENT_TYPE,
+                    format!("multipart/form-data; boundary={boundary}"),
+                )
+                .header(header::COOKIE, &owner_cookie)
+                .body(Body::from(body))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(upload_res.status(), StatusCode::CREATED);
+    let upload_json = read_json(upload_res.into_body()).await;
+    let upload_id = upload_json["id"].as_str().unwrap().to_string();
+
+    // Link upload ID inside creative_records.evidence_items
+    let evidence_json = json!([
+        {
+            "id": upload_id,
+            "kind": "sample",
+            "label": "evidence.png",
+            "summary": "Uploaded sample (image/png, EXIF stripped)",
+            "approvedForPublic": true
+        }
+    ]);
+    sqlx::query(
+        r#"
+        INSERT INTO creative_records (
+            id, user_id, display_name, legal_name, domain, subsector, practice,
+            general_location, followup_mode, followup_channel, evidence_items,
+            intake_source, acknowledged_info_use, app_state
+        )
+        VALUES (
+            $1, $2, 'Takedown Artist', 'Takedown Legal', 'Design', 'Architecture',
+            'Drafting', 'Demo Area', 'own_channel', $3, $4,
+            'self_service', true, 'verified'
+        )
+        "#,
+    )
+    .bind(record_id)
+    .bind(owner_id)
+    .bind(&owner_email)
+    .bind(evidence_json)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    // 1. Other creative gets 403 on GET /api/v1/records/{id}/uploads; owner & council get 200
+    let other_list = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(format!("/api/v1/records/{record_id}/uploads"))
+                .header(header::COOKIE, &other_cookie)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(other_list.status(), StatusCode::FORBIDDEN);
+
+    let council_list = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(format!("/api/v1/records/{record_id}/uploads"))
+                .header(header::COOKIE, &council_cookie)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(council_list.status(), StatusCode::OK);
+    let list_json = read_json(council_list.into_body()).await;
+    assert_eq!(list_json.as_array().unwrap().len(), 1);
+    assert_eq!(list_json[0]["id"], upload_id);
+
+    // 2. Non-council gets 403 on POST /api/v1/council/uploads/{id}/takedown
+    let td_body = json!({ "reason": "Contains third-party private document." }).to_string();
+    let owner_td = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri(format!("/api/v1/council/uploads/{upload_id}/takedown"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::COOKIE, &owner_cookie)
+                .body(Body::from(td_body.clone()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(owner_td.status(), StatusCode::FORBIDDEN);
+
+    // 3. Council takes down upload -> 200, subsequent /url & /download -> 404, audit logged
+    let council_td = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri(format!("/api/v1/council/uploads/{upload_id}/takedown"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::COOKIE, &council_cookie)
+                .body(Body::from(td_body))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(council_td.status(), StatusCode::OK);
+
+    let url_after = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(format!("/api/v1/uploads/{upload_id}/url"))
+                .header(header::COOKIE, &council_cookie)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(url_after.status(), StatusCode::NOT_FOUND);
+
+    let dl_after = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(format!("/api/v1/uploads/{upload_id}/download"))
+                .header(header::COOKIE, &council_cookie)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(dl_after.status(), StatusCode::NOT_FOUND);
+
+    let list_after = app
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(format!("/api/v1/records/{record_id}/uploads"))
+                .header(header::COOKIE, &council_cookie)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(list_after.status(), StatusCode::OK);
+    let list_after_json = read_json(list_after.into_body()).await;
+    assert_eq!(list_after_json.as_array().unwrap().len(), 0);
+
+    let audit_count: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM audit_events WHERE entity_id = $1 AND action = 'upload_taken_down'",
+    )
+    .bind(record_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(audit_count, 1);
+}

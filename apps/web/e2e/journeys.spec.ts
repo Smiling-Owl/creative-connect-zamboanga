@@ -207,4 +207,45 @@ test.describe('Full-stack JUNTO journeys', () => {
     await page.goto('/coordinator');
     await expect(page.getByText('No items queued on this device.')).toBeVisible();
   });
+
+  test('Council admin site creation, audited CSV export, and creative PNG upload (M06/C02)', async ({
+    page,
+  }) => {
+    const suffix = Date.now().toString().slice(-6);
+    const siteCode = `E2E-${suffix}`;
+    const siteName = `Demo Hub ${suffix} (fictional)`;
+
+    // 1. Council creates a new community hub site on /council/admin and checks CSV export
+    await signIn(page, 'council@demo.invalid');
+    await page.goto('/council/admin');
+    await expect(page.getByRole('heading', { level: 1, name: 'Community hub sites & staff' })).toBeVisible();
+
+    await page.locator('#site-code').fill(siteCode);
+    await page.locator('#site-name').fill(siteName);
+    await page.getByRole('button', { name: 'Add site' }).click();
+    await expect(page.getByText(siteName)).toBeVisible();
+
+    await page.goto('/council');
+    const csvResp = await page.request.get('/api/v1/council/export/records.csv');
+    expect(csvResp.status()).toBe(200);
+    expect(csvResp.headers()['content-type']).toContain('text/csv');
+    const csvBody = await csvResp.text();
+    expect(csvBody).toContain('council_reference,display_name');
+
+    // 2. Creative uploads a valid tiny 1x1 PNG on /me/profile and sees EXIF stripping feedback
+    await signIn(page, 'jun@demo.invalid');
+    await page.goto('/me/profile');
+    await expect(page.getByRole('heading', { level: 1, name: 'Profile & privacy' })).toBeVisible();
+
+    const tinyPng = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64',
+    );
+    await page.locator('#c02-file-upload').setInputFiles({
+      name: `sample-${suffix}.png`,
+      mimeType: 'image/png',
+      buffer: tinyPng,
+    });
+    await expect(page.getByText(/EXIF metadata stripped/)).toBeVisible();
+  });
 });

@@ -81,6 +81,14 @@ impl ObjectStorage {
         }
     }
 
+    pub async fn delete(&self, key: &str) -> Result<(), ApiError> {
+        validate_object_key(key)?;
+        match self {
+            Self::Local(local) => local.delete(key).await,
+            Self::S3(s3) => s3.delete(key).await,
+        }
+    }
+
     /// Returns a SigV4 presigned GET URL for S3/R2/MinIO, or `None` for local storage
     /// (callers fall back to `/api/v1/uploads/{id}/download`).
     pub fn presigned_get_url(
@@ -133,6 +141,15 @@ impl LocalFsStorage {
                 ApiError::Internal(format!("read upload failed: {err}"))
             }
         })
+    }
+
+    async fn delete(&self, key: &str) -> Result<(), ApiError> {
+        let path = self.root.join(key);
+        match tokio::fs::remove_file(&path).await {
+            Ok(()) => Ok(()),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(err) => Err(ApiError::Internal(format!("delete upload failed: {err}"))),
+        }
     }
 }
 
@@ -226,6 +243,52 @@ impl S3Storage {
             .await
             .map(|b| b.to_vec())
             .map_err(|e| ApiError::Internal(format!("s3 read body failed: {e}")))
+    }
+
+    async fn delete(&self, key: &str) -> Result<(), ApiError> {
+        let now = Utc::now();
+        let amz_date = now.format("%Y%m%dT%H%M%SZ").to_string();
+        let date_stamp = now.format("%Y%m%d").to_string();
+        let payload_hash = hex::encode(Sha256::digest(b""));
+        let host = self.host()?;
+        let canonical_uri = self.canonical_uri(key);
+
+        let canonical_headers = format!(
+            "host:{host}\nx-amz-content-sha256:{payload_hash}\nx-amz-date:{amz_date}\n"
+        );
+        let signed_headers = "host;x-amz-content-sha256;x-amz-date";
+        let canonical_request = format!(
+            "DELETE\n{canonical_uri}\n\n{canonical_headers}\n{signed_headers}\n{payload_hash}"
+        );
+        let scope = format!("{date_stamp}/{}/s3/aws4_request", self.region);
+        let string_to_sign = format!(
+            "AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{}",
+            hex::encode(Sha256::digest(canonical_request.as_bytes()))
+        );
+        let signature =
+            sigv4_signature(&self.secret_key, &date_stamp, &self.region, &string_to_sign)?;
+        let authorization = format!(
+            "AWS4-HMAC-SHA256 Credential={}/{scope}, SignedHeaders={signed_headers}, Signature={signature}",
+            self.access_key
+        );
+
+        let resp = self
+            .client
+            .delete(self.object_url(key))
+            .header("x-amz-content-sha256", payload_hash)
+            .header("x-amz-date", amz_date)
+            .header("authorization", authorization)
+            .send()
+            .await
+            .map_err(|e| ApiError::Internal(format!("s3 delete request failed: {e}")))?;
+
+        if resp.status() == reqwest::StatusCode::NOT_FOUND || resp.status().is_success() {
+            return Ok(());
+        }
+        Err(ApiError::Internal(format!(
+            "s3 delete returned status {}",
+            resp.status()
+        )))
     }
 
     fn presigned_get_url(&self, key: &str, expires_secs: u64) -> Result<String, ApiError> {
