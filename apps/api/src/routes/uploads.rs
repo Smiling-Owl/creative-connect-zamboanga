@@ -461,7 +461,11 @@ pub async fn list_record_uploads(
     let item_ids: Vec<Uuid> = serde_json::from_value::<Vec<Value>>(rec.evidence_items)
         .unwrap_or_default()
         .into_iter()
-        .filter_map(|item| item.get("id").and_then(Value::as_str).map(ToString::to_string))
+        .filter_map(|item| {
+            item.get("id")
+                .and_then(Value::as_str)
+                .map(ToString::to_string)
+        })
         .filter_map(|raw| Uuid::parse_str(raw.trim()).ok())
         .collect();
 

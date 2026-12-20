@@ -198,19 +198,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Install PostgreSQL client
+      - name: Apply migrations and verify backup/restore scripts (PG 16)
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends postgresql-client
-
-      - name: Apply migrations and verify backup/restore scripts
-        run: |
-          for f in apps/api/migrations/*.sql; do
-            echo "Applying $f..."
-            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
-          done
-          bash scripts/backup-postgres.sh /tmp/junto-ci.dump
-          bash scripts/verify-restore.sh /tmp/junto-ci.dump
+          docker run --rm --network host \
+            -e DATABASE_URL="$DATABASE_URL" \
+            -e ADMIN_DATABASE_URL="$ADMIN_DATABASE_URL" \
+            -v "$PWD:/work" -w /work \
+            postgres:16-alpine sh -eu -c '
+              apk add --no-cache bash >/dev/null
+              for f in apps/api/migrations/*.sql; do
+                echo "Applying $f..."
+                psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
+              done
+              bash scripts/backup-postgres.sh /tmp/junto-ci.dump
+              bash scripts/verify-restore.sh /tmp/junto-ci.dump
+            '
 
       - name: Build web production Docker image
         run: docker build -f apps/web/Dockerfile apps/web
