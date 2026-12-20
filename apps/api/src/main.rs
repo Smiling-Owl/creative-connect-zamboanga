@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use axum::http::header::{AUTHORIZATION, CONTENT_TYPE, HeaderName};
+use axum::http::header::{HeaderName, AUTHORIZATION, CONTENT_TYPE};
 use axum::http::{HeaderValue, Method};
 use junto_api::config::Config;
 use junto_api::routes::{self, AppState};

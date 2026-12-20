@@ -15,7 +15,7 @@ use crate::domain::records::{
 };
 use crate::error::ApiError;
 use crate::routes::records::{
-    AuditEventDto, AuditEventRow, CaseDto, CaseRow, CreativeRecordDetail, RECORD_COLUMNS, RecordRow,
+    AuditEventDto, AuditEventRow, CaseDto, CaseRow, CreativeRecordDetail, RecordRow, RECORD_COLUMNS,
 };
 use crate::routes::AppState;
 

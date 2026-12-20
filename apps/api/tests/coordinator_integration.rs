@@ -189,7 +189,10 @@ async fn coordinator_idempotency_conflict_site_isolation_and_claim_token_flow() 
     assert_eq!(replay_res.status(), StatusCode::CREATED);
     let replay_rec = read_json(replay_res.into_body()).await;
     assert_eq!(first_rec["id"], replay_rec["id"]);
-    assert_eq!(first_rec["councilReference"], replay_rec["councilReference"]);
+    assert_eq!(
+        first_rec["councilReference"],
+        replay_rec["councilReference"]
+    );
 
     let row_count: i64 =
         sqlx::query_scalar("SELECT count(*) FROM creative_records WHERE intake_site_id = $1")
@@ -367,7 +370,9 @@ async fn coordinator_idempotency_conflict_site_isolation_and_claim_token_flow() 
         .oneshot(
             Request::builder()
                 .method(Method::POST)
-                .uri(format!("/api/v1/coordinator/records/{record_id}/claim-token"))
+                .uri(format!(
+                    "/api/v1/coordinator/records/{record_id}/claim-token"
+                ))
                 .header(header::COOKIE, &cookie_b)
                 .body(Body::empty())
                 .unwrap(),
@@ -382,7 +387,9 @@ async fn coordinator_idempotency_conflict_site_isolation_and_claim_token_flow() 
         .oneshot(
             Request::builder()
                 .method(Method::POST)
-                .uri(format!("/api/v1/coordinator/records/{record_id}/claim-token"))
+                .uri(format!(
+                    "/api/v1/coordinator/records/{record_id}/claim-token"
+                ))
                 .header(header::COOKIE, &cookie_a)
                 .body(Body::empty())
                 .unwrap(),
