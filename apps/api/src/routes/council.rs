@@ -640,17 +640,17 @@ pub async fn approve_record(
     let trimmed_reason = clean_opt(req.public_changes_reason.as_deref());
     let needs_public_changes = !approve_public || trimmed_reason.is_some();
 
-    let (public_review_state, update_pending, update_reason, approved_fp) =
-        if needs_public_changes {
-            let Some(reason) = trimmed_reason else {
-                return Err(ApiError::BadRequest(
-                    "Provide a reason when withholding public content approval.".to_string(),
-                ));
-            };
-            ("changes_needed", true, Some(reason.to_string()), None)
-        } else {
-            ("approved", false, None, Some(row.compute_fingerprint()))
+    let (public_review_state, update_pending, update_reason, approved_fp) = if needs_public_changes
+    {
+        let Some(reason) = trimmed_reason else {
+            return Err(ApiError::BadRequest(
+                "Provide a reason when withholding public content approval.".to_string(),
+            ));
         };
+        ("changes_needed", true, Some(reason.to_string()), None)
+    } else {
+        ("approved", false, None, Some(row.compute_fingerprint()))
+    };
 
     let update_sql = format!(
         r#"
