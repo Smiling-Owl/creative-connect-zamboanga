@@ -16,6 +16,8 @@
   } from './lib/router.svelte';
   import AccessDenied from './components/AccessDenied.svelte';
   import AccessView from './views/AccessView.svelte';
+  import AssistedRecordView from './views/AssistedRecordView.svelte';
+  import CoordinatorWorkspaceView from './views/CoordinatorWorkspaceView.svelte';
   import CreativeHomeView from './views/CreativeHomeView.svelte';
   import CreativeProfileView from './views/CreativeProfileView.svelte';
   import DirectoryView from './views/DirectoryView.svelte';
@@ -89,6 +91,11 @@
     }
     if (itemPath === '/apply') {
       return currentMatch.name === '/apply' || currentMatch.name === '/apply/review';
+    }
+    if (itemPath === '/coordinator') {
+      return (
+        currentMatch.name === '/coordinator' || currentMatch.name === '/coordinator/records/:id'
+      );
     }
     return currentMatch.name === itemPath;
   }
@@ -239,26 +246,9 @@
     {:else if currentMatch.name === '/me/profile'}
       <CreativeProfileView {taxonomy} onNavigate={go} />
     {:else if currentMatch.name === '/coordinator'}
-      <section class="public-stack">
-        <header class="page-header">
-          <p class="view-id">F01</p>
-          <h1>Coordinator workspace</h1>
-          <p class="lead">
-            Signed in as {auth.user?.displayName}{auth.user?.siteId ? ` · Site ${auth.user.siteId}` : ''}.
-          </p>
-        </header>
-
-        <article class="public-card">
-          <h2>Assigned site workspace</h2>
-          <p>
-            Assisted creative intake, offline queue sync, and follow-up relays scoped to your assigned site will be
-            wired in the next vertical slice.
-          </p>
-          <div class="action-row">
-            <a class="btn btn-secondary" href="/access" onclick={(e) => go('/access', e)}>Manage active sessions</a>
-          </div>
-        </article>
-      </section>
+      <CoordinatorWorkspaceView onNavigate={go} />
+    {:else if currentMatch.name === '/coordinator/records/:id' && currentMatch.params.id}
+      <AssistedRecordView recordId={currentMatch.params.id} {taxonomy} onNavigate={go} />
     {:else if currentMatch.name === '/council'}
       <section class="public-stack">
         <header class="page-header">

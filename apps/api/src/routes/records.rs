@@ -1,10 +1,11 @@
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, patch, post};
 use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sqlx::{Postgres, Transaction};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -80,7 +81,7 @@ pub struct CreateCasePayload {
 }
 
 /// Creative record detail DTO. Intentionally excludes `internal_notes`.
-#[derive(Debug, Clone, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CreativeRecordDetail {
     pub id: Uuid,
@@ -158,44 +159,44 @@ pub struct CreativeHomeResponse {
 }
 
 #[derive(sqlx::FromRow)]
-struct RecordRow {
-    id: Uuid,
-    user_id: Option<Uuid>,
-    council_reference: Option<String>,
-    display_name: String,
-    legal_name: String,
-    domain: String,
-    subsector: String,
-    practice: String,
-    skills: Value,
-    general_location: String,
-    interests: Value,
-    followup_mode: String,
-    followup_channel: Option<String>,
-    followup_coordinator_id: Option<Uuid>,
-    evidence_items: Value,
-    intake_source: String,
-    intake_site_id: Option<Uuid>,
-    intake_coordinator_id: Option<Uuid>,
-    acknowledged_info_use: bool,
-    account_state: String,
-    version: i32,
-    app_state: String,
-    received_at: DateTime<Utc>,
-    latest_receipt_at: DateTime<Utc>,
-    duplicate_flag: bool,
-    duplicate_linked_to_id: Option<Uuid>,
-    update_pending: bool,
-    update_reason: Option<String>,
-    opted_in: bool,
-    public_review_state: String,
-    approved_public_fingerprint: Option<String>,
-    created_at: DateTime<Utc>,
-    updated_at: DateTime<Utc>,
+pub(crate) struct RecordRow {
+    pub(crate) id: Uuid,
+    pub(crate) user_id: Option<Uuid>,
+    pub(crate) council_reference: Option<String>,
+    pub(crate) display_name: String,
+    pub(crate) legal_name: String,
+    pub(crate) domain: String,
+    pub(crate) subsector: String,
+    pub(crate) practice: String,
+    pub(crate) skills: Value,
+    pub(crate) general_location: String,
+    pub(crate) interests: Value,
+    pub(crate) followup_mode: String,
+    pub(crate) followup_channel: Option<String>,
+    pub(crate) followup_coordinator_id: Option<Uuid>,
+    pub(crate) evidence_items: Value,
+    pub(crate) intake_source: String,
+    pub(crate) intake_site_id: Option<Uuid>,
+    pub(crate) intake_coordinator_id: Option<Uuid>,
+    pub(crate) acknowledged_info_use: bool,
+    pub(crate) account_state: String,
+    pub(crate) version: i32,
+    pub(crate) app_state: String,
+    pub(crate) received_at: DateTime<Utc>,
+    pub(crate) latest_receipt_at: DateTime<Utc>,
+    pub(crate) duplicate_flag: bool,
+    pub(crate) duplicate_linked_to_id: Option<Uuid>,
+    pub(crate) update_pending: bool,
+    pub(crate) update_reason: Option<String>,
+    pub(crate) opted_in: bool,
+    pub(crate) public_review_state: String,
+    pub(crate) approved_public_fingerprint: Option<String>,
+    pub(crate) created_at: DateTime<Utc>,
+    pub(crate) updated_at: DateTime<Utc>,
 }
 
 impl RecordRow {
-    fn into_detail(self) -> CreativeRecordDetail {
+    pub(crate) fn into_detail(self) -> CreativeRecordDetail {
         let skills: Vec<String> = serde_json::from_value(self.skills).unwrap_or_default();
         let interests: Vec<String> = serde_json::from_value(self.interests).unwrap_or_default();
         let evidence_items: Vec<EvidenceItem> =
@@ -246,22 +247,22 @@ impl RecordRow {
 }
 
 #[derive(sqlx::FromRow)]
-struct AuditEventRow {
-    id: i64,
-    actor_id: Option<Uuid>,
-    actor_role: String,
-    via_coordinator_id: Option<Uuid>,
-    entity_type: String,
-    entity_id: Uuid,
-    action: String,
-    from_state: Option<String>,
-    to_state: Option<String>,
-    reason: Option<String>,
-    created_at: DateTime<Utc>,
+pub(crate) struct AuditEventRow {
+    pub(crate) id: i64,
+    pub(crate) actor_id: Option<Uuid>,
+    pub(crate) actor_role: String,
+    pub(crate) via_coordinator_id: Option<Uuid>,
+    pub(crate) entity_type: String,
+    pub(crate) entity_id: Uuid,
+    pub(crate) action: String,
+    pub(crate) from_state: Option<String>,
+    pub(crate) to_state: Option<String>,
+    pub(crate) reason: Option<String>,
+    pub(crate) created_at: DateTime<Utc>,
 }
 
 impl AuditEventRow {
-    fn into_dto(self) -> AuditEventDto {
+    pub(crate) fn into_dto(self) -> AuditEventDto {
         AuditEventDto {
             id: self.id,
             actor_id: self.actor_id,
@@ -279,21 +280,21 @@ impl AuditEventRow {
 }
 
 #[derive(sqlx::FromRow)]
-struct CaseRow {
-    id: Uuid,
-    creative_record_id: Uuid,
-    referral_id: Option<Uuid>,
-    kind: String,
-    state: String,
-    reason: String,
-    resolution_note: Option<String>,
-    resolved_at: Option<DateTime<Utc>>,
-    created_at: DateTime<Utc>,
-    updated_at: DateTime<Utc>,
+pub(crate) struct CaseRow {
+    pub(crate) id: Uuid,
+    pub(crate) creative_record_id: Uuid,
+    pub(crate) referral_id: Option<Uuid>,
+    pub(crate) kind: String,
+    pub(crate) state: String,
+    pub(crate) reason: String,
+    pub(crate) resolution_note: Option<String>,
+    pub(crate) resolved_at: Option<DateTime<Utc>>,
+    pub(crate) created_at: DateTime<Utc>,
+    pub(crate) updated_at: DateTime<Utc>,
 }
 
 impl CaseRow {
-    fn into_dto(self) -> CaseDto {
+    pub(crate) fn into_dto(self) -> CaseDto {
         CaseDto {
             id: self.id,
             creative_record_id: self.creative_record_id,
@@ -309,7 +310,7 @@ impl CaseRow {
     }
 }
 
-const RECORD_COLUMNS: &str = r#"
+pub(crate) const RECORD_COLUMNS: &str = r#"
     id, user_id, council_reference, display_name, legal_name,
     domain, subsector, practice, skills, general_location, interests,
     followup_mode, followup_channel, followup_coordinator_id, evidence_items,
@@ -319,6 +320,83 @@ const RECORD_COLUMNS: &str = r#"
     update_pending, update_reason, opted_in, public_review_state,
     approved_public_fingerprint, created_at, updated_at
 "#;
+
+#[derive(sqlx::FromRow)]
+struct IdempotencyRow {
+    response_status: i32,
+    response_body: Value,
+}
+
+fn extract_idempotency_key(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get("idempotency-key")
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && s.len() <= 128)
+        .map(ToString::to_string)
+}
+
+async fn find_idempotency_replay(
+    tx: &mut Transaction<'_, Postgres>,
+    actor_id: Uuid,
+    key: &str,
+    endpoint: &str,
+) -> Result<Option<(StatusCode, CreativeRecordDetail)>, ApiError> {
+    let row = sqlx::query_as::<_, IdempotencyRow>(
+        r#"
+        SELECT response_status, response_body
+        FROM idempotency_keys
+        WHERE actor_id = $1
+          AND idempotency_key = $2
+          AND endpoint = $3
+        "#,
+    )
+    .bind(actor_id)
+    .bind(key)
+    .bind(endpoint)
+    .fetch_optional(&mut **tx)
+    .await?;
+
+    let Some(row) = row else {
+        return Ok(None);
+    };
+    let status = u16::try_from(row.response_status)
+        .ok()
+        .and_then(|code| StatusCode::from_u16(code).ok())
+        .unwrap_or(StatusCode::OK);
+    let detail: CreativeRecordDetail = serde_json::from_value(row.response_body)
+        .map_err(|e| ApiError::Internal(format!("deserialize idempotency replay: {e}")))?;
+    Ok(Some((status, detail)))
+}
+
+async fn store_idempotency_response(
+    tx: &mut Transaction<'_, Postgres>,
+    actor_id: Uuid,
+    key: &str,
+    endpoint: &str,
+    status: StatusCode,
+    detail: &CreativeRecordDetail,
+) -> Result<(), ApiError> {
+    let body = serde_json::to_value(detail)
+        .map_err(|e| ApiError::Internal(format!("serialize idempotency response: {e}")))?;
+    sqlx::query(
+        r#"
+        INSERT INTO idempotency_keys (
+            actor_id, idempotency_key, endpoint, response_status, response_body
+        )
+        VALUES ($1, $2, $3, $4, $5)
+        ON CONFLICT (actor_id, idempotency_key) DO NOTHING
+        "#,
+    )
+    .bind(actor_id)
+    .bind(key)
+    .bind(endpoint)
+    .bind(i32::from(status.as_u16()))
+    .bind(body)
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
 
 #[utoipa::path(
     post,
@@ -335,8 +413,10 @@ const RECORD_COLUMNS: &str = r#"
 pub async fn create_record(
     State(state): State<AppState>,
     session: AuthenticatedSession,
+    headers: HeaderMap,
     Json(req): Json<IntakePayload>,
 ) -> Result<(StatusCode, Json<CreativeRecordDetail>), ApiError> {
+    let idempotency_key = extract_idempotency_key(&headers);
     let actor = session.actor();
     let (
         intake_source,
@@ -413,6 +493,14 @@ pub async fn create_record(
         .map_err(|e| ApiError::Internal(format!("serialize evidence: {e}")))?;
 
     let mut tx = state.pool.begin().await?;
+
+    if let Some(ref key) = idempotency_key {
+        if let Some((status, replayed)) =
+            find_idempotency_replay(&mut tx, session.user.id, key, "POST /api/v1/records").await?
+        {
+            return Ok((status, Json(replayed)));
+        }
+    }
 
     if let Some(uid) = record_user_id {
         let exists: bool =
@@ -521,9 +609,22 @@ pub async fn create_record(
     )
     .await?;
 
+    let detail = row.into_detail();
+    if let Some(ref key) = idempotency_key {
+        store_idempotency_response(
+            &mut tx,
+            session.user.id,
+            key,
+            "POST /api/v1/records",
+            StatusCode::CREATED,
+            &detail,
+        )
+        .await?;
+    }
+
     tx.commit().await?;
 
-    Ok((StatusCode::CREATED, Json(row.into_detail())))
+    Ok((StatusCode::CREATED, Json(detail)))
 }
 
 #[utoipa::path(
@@ -655,6 +756,7 @@ pub async fn get_record(
 pub async fn update_record(
     State(state): State<AppState>,
     session: AuthenticatedSession,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateRecordPayload>,
 ) -> Result<Json<CreativeRecordDetail>, ApiError> {
@@ -662,7 +764,19 @@ pub async fn update_record(
         return Err(ApiError::Forbidden);
     }
 
+    let idempotency_key = extract_idempotency_key(&headers);
+    let endpoint = format!("PATCH /api/v1/records/{id}");
+
     let mut tx = state.pool.begin().await?;
+
+    if let Some(ref key) = idempotency_key {
+        if let Some((_status, replayed)) =
+            find_idempotency_replay(&mut tx, session.user.id, key, &endpoint).await?
+        {
+            return Ok(Json(replayed));
+        }
+    }
+
     let lock_sql =
         format!("SELECT {RECORD_COLUMNS} FROM creative_records WHERE id = $1 FOR UPDATE");
     let row = sqlx::query_as::<_, RecordRow>(&lock_sql)
@@ -684,9 +798,9 @@ pub async fn update_record(
     }
 
     if req.base_version.is_some_and(|v| v != row.version) {
-        return Err(ApiError::Conflict(
-            "This record was updated elsewhere. Reload and try again.".to_string(),
-        ));
+        let snapshot = serde_json::to_value(row.into_detail())
+            .map_err(|e| ApiError::Internal(format!("serialize conflict snapshot: {e}")))?;
+        return Err(ApiError::VersionConflict(Box::new(snapshot)));
     }
 
     let allow_coord_mediated =
@@ -870,9 +984,22 @@ pub async fn update_record(
     )
     .await?;
 
+    let detail = updated.into_detail();
+    if let Some(ref key) = idempotency_key {
+        store_idempotency_response(
+            &mut tx,
+            session.user.id,
+            key,
+            &endpoint,
+            StatusCode::OK,
+            &detail,
+        )
+        .await?;
+    }
+
     tx.commit().await?;
 
-    Ok(Json(updated.into_detail()))
+    Ok(Json(detail))
 }
 
 #[utoipa::path(

@@ -396,4 +396,134 @@ describe('api client', () => {
       }),
     );
   });
+
+  it('sends Idempotency-Key header and parses 409 version_conflict currentRecord', async () => {
+    const serverSnapshot = { id: 'rec-1', version: 3, displayName: 'Mika Updated' };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        json: async () => ({ id: 'rec-1', councilReference: 'CCZ-0009' }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          code: 'version_conflict',
+          message: 'This record was updated elsewhere since your offline copy was saved.',
+          currentRecord: serverSnapshot,
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await api.createRecord(
+      {
+        displayName: 'Mika Santos',
+        legalName: 'Mikaela Santos',
+        domain: 'Visual Arts',
+        subsector: 'Painting',
+        practice: 'Painting',
+        skills: ['acrylic'],
+        generalLocation: 'Area 1',
+        interests: [],
+        followupMode: 'coordinator_mediated',
+        followupChannel: null,
+        evidenceItems: [
+          {
+            id: 'ev-1',
+            kind: 'assisted_description',
+            label: 'Sample',
+            summary: 'Shown at hub.',
+            approvedForPublic: false,
+          },
+        ],
+        acknowledgedInfoUse: true,
+        optedIn: false,
+      },
+      'idem-key-123',
+    );
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/records',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          'Idempotency-Key': 'idem-key-123',
+        }),
+      }),
+    );
+
+    try {
+      await api.updateRecord(
+        'rec-1',
+        {
+          baseVersion: 1,
+          displayName: 'Mika Local',
+          legalName: 'Mikaela Santos',
+          domain: 'Visual Arts',
+          subsector: 'Painting',
+          practice: 'Painting',
+          skills: ['acrylic'],
+          generalLocation: 'Area 1',
+          interests: [],
+          followupMode: 'coordinator_mediated',
+          followupChannel: null,
+          evidenceItems: [],
+          acknowledgedInfoUse: true,
+        },
+        'idem-patch-456',
+      );
+      expect.unreachable('Expected 409 version_conflict');
+    } catch (err) {
+      expect(err).toBeInstanceOf(ApiClientError);
+      const apiErr = err as ApiClientError;
+      expect(apiErr.status).toBe(409);
+      expect(apiErr.code).toBe('version_conflict');
+      expect(apiErr.currentRecord).toEqual(serverSnapshot);
+    }
+  });
+
+  it('calls Phase 4 coordinator endpoints', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => [] })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ record: { id: 'rec-1' }, history: [], cases: [] }) })
+      .mockResolvedValueOnce({ ok: true, status: 201, json: async () => ({ id: 10, action: 'coordinator_followup_note' }) })
+      .mockResolvedValueOnce({ ok: true, status: 201, json: async () => ({ token: 'tok-abc', expiresAt: '2026-12-27T00:00:00Z', recordId: 'rec-1', councilReference: 'CCZ-0001' }) });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await api.coordinatorRecords({ q: 'Mika', status: 'received' });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/coordinator/records?q=Mika&status=received',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+
+    await api.coordinatorRecord('rec-1');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/coordinator/records/rec-1',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+
+    await api.addCoordinatorNote('rec-1', 'Called creative at barangay desk.');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      '/api/v1/coordinator/records/rec-1/notes',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ reason: 'Called creative at barangay desk.' }),
+      }),
+    );
+
+    const tokenResp = await api.issueClaimToken('rec-1');
+    expect(tokenResp.token).toBe('tok-abc');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      4,
+      '/api/v1/coordinator/records/rec-1/claim-token',
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
 });

@@ -63,6 +63,12 @@ describe('router helpers', () => {
       path: '/',
       params: {},
     });
+
+    expect(matchRoute('/coordinator/records/00000000-0000-0000-0000-000000000003')).toEqual({
+      name: '/coordinator/records/:id',
+      path: '/coordinator/records/00000000-0000-0000-0000-000000000003',
+      params: { id: '00000000-0000-0000-0000-000000000003' },
+    });
   });
 
   it('bounds pendingOpportunityId to safe IDs and rejects arbitrary URLs', () => {
@@ -110,7 +116,12 @@ describe('router helpers', () => {
     expect(canAccessRoute('coordinator', '/me')).toBe(false);
     expect(canAccessRoute('coordinator', '/me/profile')).toBe(false);
     expect(canAccessRoute('coordinator', '/coordinator')).toBe(true);
+    expect(canAccessRoute('coordinator', '/coordinator/records/rec-1')).toBe(true);
     expect(canAccessRoute('coordinator', '/council')).toBe(false);
+
+    expect(canAccessRoute('creative', '/coordinator/records/rec-1')).toBe(false);
+    expect(canAccessRoute('council', '/coordinator/records/rec-1')).toBe(false);
+    expect(canAccessRoute('guest', '/coordinator/records/rec-1')).toBe(false);
 
     expect(canAccessRoute('council', '/apply')).toBe(false);
     expect(canAccessRoute('council', '/apply/review')).toBe(false);

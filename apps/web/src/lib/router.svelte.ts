@@ -14,9 +14,17 @@ export type StaticRoutePath =
   | '/coordinator'
   | '/council';
 
-export type RouteName = StaticRoutePath | '/directory/:id' | '/opportunities/:id';
+export type RouteName =
+  | StaticRoutePath
+  | '/directory/:id'
+  | '/opportunities/:id'
+  | '/coordinator/records/:id';
 
-export type RoutePath = StaticRoutePath | `/directory/${string}` | `/opportunities/${string}`;
+export type RoutePath =
+  | StaticRoutePath
+  | `/directory/${string}`
+  | `/opportunities/${string}`
+  | `/coordinator/records/${string}`;
 
 export interface MatchedRoute {
   name: RouteName;
@@ -86,6 +94,17 @@ export function matchRoute(raw: string): MatchedRoute {
     }
   }
 
+  if (segments.length === 3 && segments[0] === 'coordinator' && segments[1] === 'records') {
+    const decodedId = decodeSegment(segments[2]);
+    if (decodedId && isSafeRouteId(decodedId)) {
+      return {
+        name: '/coordinator/records/:id',
+        path: `/coordinator/records/${encodeURIComponent(decodedId)}`,
+        params: { id: decodedId },
+      };
+    }
+  }
+
   return { name: '/', path: '/', params: {} };
 }
 
@@ -111,6 +130,7 @@ export function canAccessRoute(role: UserRole, path: RoutePath): boolean {
     case '/me/profile':
       return role === 'creative';
     case '/coordinator':
+    case '/coordinator/records/:id':
       return role === 'coordinator';
     case '/council':
       return role === 'council';
@@ -162,6 +182,8 @@ export function routeTitle(path: RoutePath): string {
       return 'Profile & privacy · JUNTO';
     case '/coordinator':
       return 'Coordinator workspace · JUNTO';
+    case '/coordinator/records/:id':
+      return 'Assisted record · JUNTO';
     case '/council':
       return 'Council overview · JUNTO';
   }

@@ -209,6 +209,23 @@ export interface CreateCasePayload {
   reason: string;
 }
 
+export interface CoordinatorRecordResponse {
+  record: CreativeRecordDetail;
+  history: AuditEventDto[];
+  cases: CaseDto[];
+}
+
+export interface CoordinatorProfileUpdatePayload extends UpdateRecordPayload {
+  creativeConsented: boolean;
+}
+
+export interface ClaimTokenResponse {
+  token: string;
+  expiresAt: string;
+  recordId: string;
+  councilReference: string | null;
+}
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -247,12 +264,19 @@ export interface ClaimAccountPayload {
 export class ApiClientError extends Error {
   readonly status: number;
   readonly code: string;
+  readonly currentRecord?: CreativeRecordDetail;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    currentRecord?: CreativeRecordDetail,
+  ) {
     super(message);
     this.name = 'ApiClientError';
     this.status = status;
     this.code = code;
+    this.currentRecord = currentRecord;
   }
 }
 
@@ -268,8 +292,12 @@ async function parseError(res: Response): Promise<ApiClientError> {
         typeof (body as { code: unknown }).code === 'string' &&
         typeof (body as { message: unknown }).message === 'string'
       ) {
-        const parsed = body as { code: string; message: string };
-        return new ApiClientError(res.status, parsed.code, parsed.message);
+        const parsed = body as {
+          code: string;
+          message: string;
+          currentRecord?: CreativeRecordDetail;
+        };
+        return new ApiClientError(res.status, parsed.code, parsed.message, parsed.currentRecord);
       }
     } catch {
       // Fall through to generic HTTP error when body is empty or not JSON.
@@ -379,9 +407,10 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  createRecord: (payload: IntakePayload) =>
+  createRecord: (payload: IntakePayload, idempotencyKey?: string) =>
     fetchJson<CreativeRecordDetail>('/api/v1/records', {
       method: 'POST',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
       body: JSON.stringify(payload),
     }),
 
@@ -390,9 +419,10 @@ export const api = {
   getRecord: (id: string) =>
     fetchJson<CreativeRecordDetail>(`/api/v1/records/${encodeURIComponent(id)}`),
 
-  updateRecord: (id: string, payload: UpdateRecordPayload) =>
+  updateRecord: (id: string, payload: UpdateRecordPayload, idempotencyKey?: string) =>
     fetchJson<CreativeRecordDetail>(`/api/v1/records/${encodeURIComponent(id)}`, {
       method: 'PATCH',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
       body: JSON.stringify(payload),
     }),
 
@@ -407,4 +437,38 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  coordinatorRecords: (params?: { q?: string; status?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.q) query.set('q', params.q);
+    if (params?.status) query.set('status', params.status);
+    const qs = query.toString();
+    return fetchJson<CreativeRecordDetail[]>(`/api/v1/coordinator/records${qs ? `?${qs}` : ''}`);
+  },
+
+  coordinatorRecord: (id: string) =>
+    fetchJson<CoordinatorRecordResponse>(`/api/v1/coordinator/records/${encodeURIComponent(id)}`),
+
+  addCoordinatorNote: (id: string, reason: string) =>
+    fetchJson<AuditEventDto>(`/api/v1/coordinator/records/${encodeURIComponent(id)}/notes`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+
+  updateCoordinatorProfile: (id: string, payload: CoordinatorProfileUpdatePayload) =>
+    fetchJson<CreativeRecordDetail>(
+      `/api/v1/coordinator/records/${encodeURIComponent(id)}/profile`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  issueClaimToken: (id: string) =>
+    fetchJson<ClaimTokenResponse>(
+      `/api/v1/coordinator/records/${encodeURIComponent(id)}/claim-token`,
+      {
+        method: 'POST',
+      },
+    ),
 };

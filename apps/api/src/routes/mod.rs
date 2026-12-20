@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod coordinator;
 pub mod records;
 
 use axum::extract::{Path, Query, State};
@@ -22,6 +23,10 @@ use crate::domain::types::{
 };
 use crate::error::ApiError;
 use crate::routes::auth::{ClaimRequest, LoginRequest, SessionSummary, SignupRequest};
+use crate::routes::coordinator::{
+    ClaimTokenResponse, CoordinatorNotePayload, CoordinatorProfileUpdatePayload,
+    CoordinatorRecordResponse,
+};
 use crate::routes::records::{
     AuditEventDto, CaseDto, CreateCasePayload, CreativeHomeResponse, CreativeRecordDetail,
     IntakePayload, UpdateRecordPayload, VisibilityPayload,
@@ -55,7 +60,12 @@ pub struct AppState {
         records::get_record,
         records::update_record,
         records::set_visibility,
-        records::create_case
+        records::create_case,
+        coordinator::list_site_records,
+        coordinator::get_site_record,
+        coordinator::add_followup_note,
+        coordinator::update_site_profile,
+        coordinator::issue_claim_token
     ),
     components(schemas(
         HealthResponse,
@@ -81,6 +91,10 @@ pub struct AppState {
         AuditEventDto,
         CaseDto,
         CreativeHomeResponse,
+        CoordinatorRecordResponse,
+        CoordinatorNotePayload,
+        CoordinatorProfileUpdatePayload,
+        ClaimTokenResponse,
         crate::error::ErrorBody
     )),
     info(
@@ -112,6 +126,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/openapi.json", get(openapi_json))
         .merge(auth::router())
         .merge(records::router())
+        .merge(coordinator::router())
         .with_state(state)
 }
 

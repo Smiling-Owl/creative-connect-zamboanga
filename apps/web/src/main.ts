@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import './styles/tokens.css';
 import './styles/base.css';
 import { mount } from 'svelte';
@@ -9,3 +10,9 @@ if (!target) {
 }
 
 mount(App, { target });
+
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && import.meta.env.PROD) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {
+    // Service worker registration is progressive enhancement only.
+  });
+}

@@ -11,6 +11,14 @@ pub struct ErrorBody {
     pub message: String,
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct VersionConflictBody {
+    code: &'static str,
+    message: String,
+    current_record: serde_json::Value,
+}
+
 #[derive(Debug, Error)]
 pub enum ApiError {
     #[error("invalid request: {0}")]
@@ -23,6 +31,8 @@ pub enum ApiError {
     NotFound,
     #[error("conflict: {0}")]
     Conflict(String),
+    #[error("version conflict")]
+    VersionConflict(Box<serde_json::Value>),
     #[error("internal error: {0}")]
     Internal(String),
     #[error("database error")]
@@ -49,6 +59,19 @@ impl IntoResponse for ApiError {
                 "The requested record could not be found.".to_string(),
             ),
             ApiError::Conflict(msg) => (StatusCode::CONFLICT, "conflict", msg),
+            ApiError::VersionConflict(current_record) => {
+                return (
+                    StatusCode::CONFLICT,
+                    Json(VersionConflictBody {
+                        code: "version_conflict",
+                        message:
+                            "This record was updated elsewhere since your offline copy was saved."
+                                .to_string(),
+                        current_record: *current_record,
+                    }),
+                )
+                    .into_response();
+            }
             ApiError::Internal(err) => {
                 tracing::error!(error = %err, "internal server error");
                 (

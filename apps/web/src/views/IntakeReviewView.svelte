@@ -11,6 +11,7 @@
     type IntakeStep,
   } from '../lib/intakeDraft.svelte';
   import { defaultRouteForRole, router, type RoutePath } from '../lib/router.svelte';
+  import { offlineQueue } from '../lib/offlineQueue.svelte';
   import Notice from '../components/Notice.svelte';
   import PublicProfileCard from '../components/PublicProfileCard.svelte';
 
@@ -58,6 +59,28 @@
     }
 
     submitting = true;
+    const isCoordinator = auth.role === 'coordinator';
+    const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+
+    if (isCoordinator && isOffline) {
+      try {
+        if (auth.user) {
+          await offlineQueue.load(auth.user.id);
+        }
+        await offlineQueue.enqueue({
+          kind: intakeDraft.data.editingRecordId ? 'correction' : 'new_application',
+          payload: intakeDraft.toIntakePayload(),
+          targetRecordId: intakeDraft.data.editingRecordId ?? undefined,
+          baseVersion: intakeDraft.data.editingVersion ?? undefined,
+        });
+        intakeDraft.reset();
+        onNavigate('/coordinator');
+        return;
+      } finally {
+        submitting = false;
+      }
+    }
+
     try {
       if (intakeDraft.data.editingRecordId) {
         await api.updateRecord(intakeDraft.data.editingRecordId, intakeDraft.toUpdatePayload());
@@ -73,6 +96,20 @@
         onNavigate(defaultRouteForRole(auth.role));
       }
     } catch (err) {
+      if (isCoordinator && !(err instanceof ApiClientError)) {
+        if (auth.user) {
+          await offlineQueue.load(auth.user.id);
+        }
+        await offlineQueue.enqueue({
+          kind: intakeDraft.data.editingRecordId ? 'correction' : 'new_application',
+          payload: intakeDraft.toIntakePayload(),
+          targetRecordId: intakeDraft.data.editingRecordId ?? undefined,
+          baseVersion: intakeDraft.data.editingVersion ?? undefined,
+        });
+        intakeDraft.reset();
+        onNavigate('/coordinator');
+        return;
+      }
       submitError =
         err instanceof ApiClientError
           ? err.message

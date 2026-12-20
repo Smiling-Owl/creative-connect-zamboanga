@@ -6,6 +6,7 @@ import {
   type SignupPayload,
   type UserRole,
 } from './api';
+import { offlineQueue } from './offlineQueue.svelte';
 
 class AuthState {
   user = $state<AuthUser | null>(null);
@@ -56,8 +57,9 @@ class AuthState {
     this.loading = true;
     try {
       await api.logout();
-      this.user = null;
     } finally {
+      this.user = null;
+      await offlineQueue.wipe();
       this.loading = false;
     }
   }
