@@ -418,24 +418,20 @@
       {/if}
     </section>
   {:else}
-    <div class="intake-stepper" role="tablist" aria-label="Account access options">
-      <ol>
-        {#each tabs as tab}
-          <li role="presentation">
-            <button
-              type="button"
-              role="tab"
-              id={`tab-${tab.id}`}
-              aria-selected={mode === tab.id}
-              aria-controls={`panel-${tab.id}`}
-              class={['step-button', mode === tab.id && 'is-current']}
-              onclick={() => switchMode(tab.id)}
-            >
-              {tab.label}
-            </button>
-          </li>
-        {/each}
-      </ol>
+    <div class="access-tabs" role="tablist" aria-label="Account access options">
+      {#each tabs as tab (tab.id)}
+        <button
+          type="button"
+          role="tab"
+          id={`tab-${tab.id}`}
+          aria-selected={mode === tab.id}
+          aria-controls={`panel-${tab.id}`}
+          class={['step-button', mode === tab.id && 'is-current']}
+          onclick={() => switchMode(tab.id)}
+        >
+          {tab.label}
+        </button>
+      {/each}
     </div>
 
     {#if formError || fieldErrors.length > 0}
@@ -709,6 +705,30 @@
 </section>
 
 <style>
+  .access-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  @media (min-width: 640px) {
+    .access-tabs {
+      gap: 4px;
+      padding: 4px;
+      background: var(--color-track);
+      border-radius: 999px;
+    }
+
+    .access-tabs .step-button {
+      flex: 1 1 auto;
+      background: transparent;
+    }
+
+    .access-tabs .step-button.is-current {
+      background: var(--color-surface);
+    }
+  }
+
   .auth-form {
     display: grid;
     gap: var(--space-4);

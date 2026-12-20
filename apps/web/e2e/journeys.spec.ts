@@ -4,10 +4,10 @@ const DEMO_PASSWORD = 'junto-demo-password-2026';
 const WORKSHOP_OPP_ID = '55555555-5555-4555-8555-555555555501';
 
 async function signOutIfSignedIn(page: Page) {
-  const signOutBtn = page.locator('header button', { hasText: 'Sign out' });
+  const signOutBtn = page.locator('header.site-header button', { hasText: 'Sign out' });
   if ((await signOutBtn.count()) > 0 && (await signOutBtn.isVisible())) {
     await signOutBtn.click();
-    await expect(page.locator('header')).toContainText('Viewing as Guest');
+    await expect(page.locator('header.site-header')).toContainText('Viewing as Guest');
   }
 }
 
@@ -17,7 +17,7 @@ async function signIn(page: Page, email: string, password = DEMO_PASSWORD) {
   await page.locator('#signin-email').fill(email);
   await page.locator('#signin-password').fill(password);
   await page.locator('#panel-signin button[type="submit"]').click();
-  await expect(page.locator('header button', { hasText: 'Sign out' })).toBeVisible();
+  await expect(page.locator('header.site-header button', { hasText: 'Sign out' })).toBeVisible();
 }
 
 test.describe('Full-stack JUNTO journeys', () => {
@@ -73,7 +73,7 @@ test.describe('Full-stack JUNTO journeys', () => {
     await page.locator('#signup-email').fill(creativeEmail);
     await page.locator('#signup-password').fill(DEMO_PASSWORD);
     await page.locator('#panel-signup button[type="submit"]').click();
-    await expect(page.locator('header button', { hasText: 'Sign out' })).toBeVisible();
+    await expect(page.locator('header.site-header button', { hasText: 'Sign out' })).toBeVisible();
 
     // 2. Complete 3-step intake (keeping public listing OFF)
     await page.goto('/apply');

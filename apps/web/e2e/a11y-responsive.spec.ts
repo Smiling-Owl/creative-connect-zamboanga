@@ -30,16 +30,16 @@ async function assertAccessibleAndNoOverflow(page: Page, route: string) {
 }
 
 async function signInAs(page: Page, email: string) {
-  const signOutBtn = page.locator('header button', { hasText: 'Sign out' });
+  const signOutBtn = page.locator('header.site-header button', { hasText: 'Sign out' });
   if ((await signOutBtn.count()) > 0 && (await signOutBtn.isVisible())) {
     await signOutBtn.click();
-    await expect(page.locator('header')).toContainText('Viewing as Guest');
+    await expect(page.locator('header.site-header')).toContainText('Viewing as Guest');
   }
   await page.goto('/access');
   await page.locator('#signin-email').fill(email);
   await page.locator('#signin-password').fill(DEMO_PASSWORD);
   await page.locator('#panel-signin button[type="submit"]').click();
-  await expect(page.locator('header button', { hasText: 'Sign out' })).toBeVisible();
+  await expect(page.locator('header.site-header button', { hasText: 'Sign out' })).toBeVisible();
 }
 
 test.describe('Accessibility and responsive overflow checks', () => {
