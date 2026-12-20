@@ -85,12 +85,14 @@ async fn overview_funnel_alias_exclusion_and_notification_privacy_boundaries() {
         (site_a, format!("OV-A-{unique}")),
         (site_b, format!("OV-B-{unique}")),
     ] {
-        sqlx::query("INSERT INTO sites (id, code, name, kind) VALUES ($1, $2, $2, 'barangay_hall')")
-            .bind(sid)
-            .bind(code)
-            .execute(&pool)
-            .await
-            .unwrap();
+        sqlx::query(
+            "INSERT INTO sites (id, code, name, kind) VALUES ($1, $2, $2, 'barangay_hall')",
+        )
+        .bind(sid)
+        .bind(code)
+        .execute(&pool)
+        .await
+        .unwrap();
     }
 
     let council_email = format!("ov-council-{unique}@demo.invalid");
