@@ -1,1 +1,0 @@
-export { CouncilOpportunityView } from './CouncilOpportunityView';

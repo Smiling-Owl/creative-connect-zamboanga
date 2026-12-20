@@ -1,0 +1,486 @@
+<script lang="ts">
+  import { onMount, tick } from 'svelte';
+  import {
+    api,
+    ApiClientError,
+    type CreativeRecordDetail,
+    type DomainTaxonomyEntry,
+    type EvidenceItem,
+    type FollowupMode,
+  } from '../lib/api';
+  import {
+    createEmptyEvidence,
+    parseCommaList,
+    projectRecordPreview,
+  } from '../lib/intakeDraft.svelte';
+  import type { RoutePath } from '../lib/router.svelte';
+  import Badge from '../components/Badge.svelte';
+  import Notice from '../components/Notice.svelte';
+  import PublicProfileCard from '../components/PublicProfileCard.svelte';
+
+  interface Props {
+    taxonomy: DomainTaxonomyEntry[];
+    onNavigate: (path: RoutePath, event?: MouseEvent) => void;
+  }
+
+  let { taxonomy, onNavigate }: Props = $props();
+
+  let record = $state<CreativeRecordDetail | null>(null);
+  let loading = $state(true);
+  let loadError = $state<string | null>(null);
+
+  // Editable profile fields
+  let displayName = $state('');
+  let legalName = $state('');
+  let domain = $state('');
+  let subsector = $state('');
+  let practice = $state('');
+  let skillsText = $state('');
+  let generalLocation = $state('');
+  let interestsText = $state('');
+  let followupMode = $state<FollowupMode>('own_channel');
+  let followupChannel = $state('');
+  let evidenceItems = $state<EvidenceItem[]>([]);
+  let nextEvidenceId = $state(2);
+
+  // Save / visibility / withdrawal state
+  let saving = $state(false);
+  let saveError = $state<string | null>(null);
+  let saveStatus = $state<string | null>(null);
+  let visibilitySaving = $state(false);
+  let withdrawalReason = $state('');
+  let withdrawalSubmitting = $state(false);
+  let withdrawalError = $state<string | null>(null);
+  let withdrawalSuccess = $state<string | null>(null);
+  let errorEl = $state<HTMLDivElement | null>(null);
+
+  const subsectors = $derived(
+    taxonomy.find((entry) => entry.domain === domain)?.subsectors ?? [],
+  );
+
+  const preview = $derived(record ? projectRecordPreview(record) : null);
+
+  function hydrateForm(rec: CreativeRecordDetail) {
+    displayName = rec.displayName;
+    legalName = rec.legalName;
+    domain = rec.domain;
+    subsector = rec.subsector;
+    practice = rec.practice;
+    skillsText = rec.skills.join(', ');
+    generalLocation = rec.generalLocation;
+    interestsText = rec.interests.join(', ');
+    followupMode = rec.followupMode;
+    followupChannel = rec.followupChannel ?? '';
+    evidenceItems =
+      rec.evidenceItems.length > 0
+        ? rec.evidenceItems.map((item) => ({ ...item }))
+        : [createEmptyEvidence(1)];
+    nextEvidenceId = evidenceItems.length + 1;
+  }
+
+  async function loadRecord() {
+    loading = true;
+    loadError = null;
+    try {
+      const home = await api.myRecord();
+      record = home.record;
+      if (home.record) {
+        hydrateForm(home.record);
+      }
+    } catch (err) {
+      loadError =
+        err instanceof ApiClientError
+          ? err.message
+          : 'Unable to load your profile right now.';
+    } finally {
+      loading = false;
+    }
+  }
+
+  function handleDomainChange() {
+    if (!subsectors.includes(subsector)) {
+      subsector = '';
+    }
+  }
+
+  function addEvidence() {
+    evidenceItems = [...evidenceItems, createEmptyEvidence(nextEvidenceId++)];
+  }
+
+  function removeEvidence(id: string) {
+    if (evidenceItems.length <= 1) return;
+    evidenceItems = evidenceItems.filter((item) => item.id !== id);
+  }
+
+  async function toggleVisibility() {
+    if (!record) return;
+    visibilitySaving = true;
+    saveError = null;
+    saveStatus = null;
+    try {
+      const updated = await api.setVisibility(record.id, !record.optedIn);
+      record = updated;
+      saveStatus = updated.optedIn
+        ? 'Public listing opt-in enabled.'
+        : 'Public listing turned off immediately. Your record remains eligible for council referrals.';
+    } catch (err) {
+      saveError =
+        err instanceof ApiClientError
+          ? err.message
+          : 'Could not update your public visibility setting.';
+    } finally {
+      visibilitySaving = false;
+    }
+  }
+
+  async function handleSaveProfile(event: SubmitEvent) {
+    event.preventDefault();
+    if (!record) return;
+    saveError = null;
+    saveStatus = null;
+
+    const skills = parseCommaList(skillsText);
+    const cleanedEvidence = evidenceItems
+      .filter((item) => item.label.trim().length > 0 && item.summary.trim().length > 0)
+      .map((item) => ({
+        id: item.id,
+        kind: item.kind,
+        label: item.label.trim(),
+        summary: item.summary.trim(),
+        approvedForPublic: item.approvedForPublic,
+      }));
+
+    if (
+      !displayName.trim() ||
+      !legalName.trim() ||
+      !domain.trim() ||
+      !subsector.trim() ||
+      !practice.trim() ||
+      !generalLocation.trim() ||
+      skills.length === 0 ||
+      cleanedEvidence.length === 0 ||
+      (followupMode === 'own_channel' && !followupChannel.trim())
+    ) {
+      saveError =
+        'Please complete all required fields (display name, private full name, domain, sub-sector, practice, general location, at least one skill, follow-up channel, and at least one work sample).';
+      await tick();
+      errorEl?.focus();
+      return;
+    }
+
+    saving = true;
+    try {
+      const updated = await api.updateRecord(record.id, {
+        baseVersion: record.version,
+        displayName: displayName.trim(),
+        legalName: legalName.trim(),
+        domain: domain.trim(),
+        subsector: subsector.trim(),
+        practice: practice.trim(),
+        skills,
+        generalLocation: generalLocation.trim(),
+        interests: parseCommaList(interestsText),
+        followupMode,
+        followupChannel: followupMode === 'own_channel' ? followupChannel.trim() : null,
+        evidenceItems: cleanedEvidence,
+        acknowledgedInfoUse: record.acknowledgedInfoUse,
+      });
+      record = updated;
+      hydrateForm(updated);
+      saveStatus = updated.updatePending
+        ? 'Profile saved. Because public-facing fields changed, your public listing is paused until the council reviews the update (your verified status stays active).'
+        : 'Profile saved.';
+    } catch (err) {
+      saveError =
+        err instanceof ApiClientError
+          ? err.message
+          : 'Could not save your profile changes right now.';
+      await tick();
+      errorEl?.focus();
+    } finally {
+      saving = false;
+    }
+  }
+
+  async function handleWithdrawal(event: SubmitEvent) {
+    event.preventDefault();
+    if (!record) return;
+    withdrawalError = null;
+    withdrawalSuccess = null;
+
+    if (!withdrawalReason.trim()) {
+      withdrawalError = 'Enter a short reason for your withdrawal request.';
+      return;
+    }
+
+    withdrawalSubmitting = true;
+    try {
+      await api.createCase(record.id, {
+        kind: 'withdrawal',
+        reason: withdrawalReason.trim(),
+      });
+      withdrawalReason = '';
+      withdrawalSuccess =
+        'Withdrawal request submitted. Your public listing has been turned off immediately.';
+      await loadRecord();
+    } catch (err) {
+      withdrawalError =
+        err instanceof ApiClientError
+          ? err.message
+          : 'Could not submit your withdrawal request right now.';
+    } finally {
+      withdrawalSubmitting = false;
+    }
+  }
+
+  onMount(() => {
+    void loadRecord();
+  });
+</script>
+
+<section class="public-stack" aria-labelledby="profile-settings-heading">
+  <header class="page-header">
+    <p class="view-id">C02</p>
+    <h1 id="profile-settings-heading">Profile &amp; privacy</h1>
+    <p class="lead">
+      Update your creative profile, control public directory visibility, and preview what appears publicly.
+    </p>
+  </header>
+
+  <div class="action-row">
+    <a class="btn btn-secondary" href="/me" onclick={(e) => onNavigate('/me', e)}>Back to my home</a>
+  </div>
+
+  {#if loading}
+    <div class="public-card" role="status" aria-live="polite">
+      <p class="muted">Loading your profile settings…</p>
+    </div>
+  {:else if loadError}
+    <Notice tone="danger" role="alert" title="Could not load profile">
+      <p>{loadError}</p>
+    </Notice>
+  {:else if !record}
+    <div class="public-card">
+      <h2>No creative record yet</h2>
+      <p class="muted">Submit a creative intake application first to manage your profile and privacy settings.</p>
+      <div class="action-row">
+        <a class="btn btn-primary" href="/apply" onclick={(e) => onNavigate('/apply', e)}>
+          Start creative intake
+        </a>
+      </div>
+    </div>
+  {:else}
+    {#if saveStatus}
+      <Notice tone="success" title={saveStatus} />
+    {/if}
+
+    <article class="public-card visibility-card">
+      <div class="vis-head">
+        <div>
+          <h2>Public directory visibility</h2>
+          <p class="muted">
+            Turning off public listing hides your profile from the public directory immediately. It does
+            <strong>not</strong> affect your verification status or council opportunity referrals.
+          </p>
+        </div>
+        <Badge
+          label={record.isListed
+            ? 'Listed in directory'
+            : record.optedIn
+              ? 'Listing pending review'
+              : 'Not listed (private)'}
+          tone={record.isListed ? 'success' : record.optedIn ? 'warning' : 'neutral'}
+        />
+      </div>
+
+      <div class="action-row">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          disabled={visibilitySaving}
+          onclick={() => void toggleVisibility()}
+        >
+          {visibilitySaving
+            ? 'Updating…'
+            : record.optedIn
+              ? 'Turn off public listing (make private)'
+              : 'Opt in to public directory listing'}
+        </button>
+      </div>
+    </article>
+
+    {#if preview}
+      <section aria-labelledby="c02-preview-heading">
+        <h2 id="c02-preview-heading">Current public profile preview</h2>
+        <PublicProfileCard profile={preview} showInquiryRoute={true} />
+      </section>
+    {/if}
+
+    <form class="public-card profile-form" novalidate onsubmit={handleSaveProfile}>
+      <h2>Edit profile details</h2>
+      <p class="muted">
+        Changes to private contact details or interests do not hide your public listing. Changes to your display name,
+        domain, sub-sector, practice, skills, location, or public work samples trigger a council public-content
+        re-review while keeping your verified status active.
+      </p>
+
+      {#if saveError}
+        <div class="notice notice-danger" role="alert" tabindex="-1" bind:this={errorEl}>
+          <p class="notice-title">Please check your profile details</p>
+          <p>{saveError}</p>
+        </div>
+      {/if}
+
+      <label class="field-inline" for="c02-display-name">
+        <span>Display name (triggers public re-review if changed)</span>
+        <input id="c02-display-name" type="text" required bind:value={displayName} />
+      </label>
+
+      <label class="field-inline" for="c02-legal-name">
+        <span>Full name for council record (private)</span>
+        <input id="c02-legal-name" type="text" required bind:value={legalName} />
+      </label>
+
+      <label class="field-inline" for="c02-domain">
+        <span>Creative domain (triggers public re-review if changed)</span>
+        <select id="c02-domain" required bind:value={domain} onchange={handleDomainChange}>
+          <option value="">Select a domain</option>
+          {#each taxonomy as entry (entry.domain)}
+            <option value={entry.domain}>{entry.domain}</option>
+          {/each}
+        </select>
+      </label>
+
+      <label class="field-inline" for="c02-subsector">
+        <span>Creative sub-sector (triggers public re-review if changed)</span>
+        <select id="c02-subsector" required disabled={!domain} bind:value={subsector}>
+          <option value="">Select a sub-sector</option>
+          {#each subsectors as sub (sub)}
+            <option value={sub}>{sub}</option>
+          {/each}
+        </select>
+      </label>
+
+      <label class="field-inline" for="c02-practice">
+        <span>Specific creative practice (triggers public re-review if changed)</span>
+        <input id="c02-practice" type="text" required bind:value={practice} />
+      </label>
+
+      <label class="field-inline" for="c02-skills">
+        <span>Skills (comma-separated; triggers public re-review if changed)</span>
+        <input id="c02-skills" type="text" required bind:value={skillsText} />
+      </label>
+
+      <label class="field-inline" for="c02-location">
+        <span>General location (barangay or district; do not enter a street address)</span>
+        <input id="c02-location" type="text" required bind:value={generalLocation} />
+      </label>
+
+      <label class="field-inline" for="c02-interests">
+        <span>Support or opportunity interests (private, comma-separated)</span>
+        <input id="c02-interests" type="text" bind:value={interestsText} />
+      </label>
+
+      {#if followupMode === 'own_channel'}
+        <label class="field-inline" for="c02-followup">
+          <span>Follow-up contact channel (private)</span>
+          <input id="c02-followup" type="text" required bind:value={followupChannel} />
+        </label>
+      {/if}
+
+      {#each evidenceItems as item, idx (item.id)}
+        <fieldset class="evidence-group">
+          <div class="vis-head">
+            <legend>Work sample {idx + 1}</legend>
+            {#if evidenceItems.length > 1}
+              <button type="button" class="btn btn-secondary" onclick={() => removeEvidence(item.id)}>
+                Remove
+              </button>
+            {/if}
+          </div>
+          <label class="field-inline" for={`c02-ev-kind-${idx}`}>
+            <span>Evidence type</span>
+            <select id={`c02-ev-kind-${idx}`} bind:value={item.kind}>
+              <option value="sample">Sample description</option>
+              <option value="link">Link or online reference</option>
+              <option value="assisted_description">Coordinator-assisted description</option>
+            </select>
+          </label>
+          <label class="field-inline" for={`c02-ev-label-${idx}`}>
+            <span>Short title</span>
+            <input id={`c02-ev-label-${idx}`} type="text" required bind:value={item.label} />
+          </label>
+          <label class="field-inline" for={`c02-ev-summary-${idx}`}>
+            <span>Brief description</span>
+            <textarea id={`c02-ev-summary-${idx}`} required bind:value={item.summary}></textarea>
+          </label>
+          <label class="check-field">
+            <input type="checkbox" bind:checked={item.approvedForPublic} />
+            <span>Allow this work sample on my public directory profile</span>
+          </label>
+        </fieldset>
+      {/each}
+
+      <div class="action-row">
+        <button type="button" class="btn btn-secondary" onclick={addEvidence}>Add work sample</button>
+        <button type="submit" class="btn btn-primary" disabled={saving}>
+          {saving ? 'Saving…' : 'Save profile changes'}
+        </button>
+      </div>
+    </form>
+
+    <form class="public-card profile-form" novalidate onsubmit={handleWithdrawal}>
+      <h2>Request record withdrawal</h2>
+      <p class="muted">
+        Submitting a withdrawal request immediately turns off your public directory listing and asks the council to
+        process your withdrawal.
+      </p>
+
+      {#if withdrawalSuccess}
+        <Notice tone="success" title={withdrawalSuccess} />
+      {/if}
+      {#if withdrawalError}
+        <Notice tone="danger" role="alert" title={withdrawalError} />
+      {/if}
+
+      <label class="field-inline" for="c02-withdrawal-reason">
+        <span>Reason for withdrawal request</span>
+        <textarea
+          id="c02-withdrawal-reason"
+          required
+          bind:value={withdrawalReason}
+          placeholder="Explain why you want to withdraw your record."
+        ></textarea>
+      </label>
+
+      <div class="action-row">
+        <button type="submit" class="btn btn-secondary" disabled={withdrawalSubmitting}>
+          {withdrawalSubmitting ? 'Submitting…' : 'Submit withdrawal request'}
+        </button>
+      </div>
+    </form>
+  {/if}
+</section>
+
+<style>
+  .visibility-card,
+  .profile-form {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .vis-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .evidence-group {
+    display: grid;
+    gap: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-divider);
+  }
+</style>

@@ -1,6 +1,30 @@
 # Progress Tracker
 
-Last updated: 2026-12-16.
+Last updated: 2026-12-20.
+
+## Pilot Readiness Refactor (Svelte 5 + Rust + PostgreSQL 16) — 2026-12-20 (`refactor/structure`)
+
+Implemented the complete Milestone 1 full-stack modular monolith across Phases 1–8 on branch `refactor/structure` (previous React browser-only prototype archived on `backup/react-prototype-2026-12-20` and `main`):
+
+- **Phase 1 (Auth, Policy, Audit, Seeder, CI Postgres)**: Argon2id password hashing, SHA-256 revocable HttpOnly `SameSite=Lax` sessions, single-use account-claim tokens, pure role/site `policy.rs`, transactional `audit.rs`, idempotent `seed.rs` (fictional `.invalid` data), Svelte 5 auth store, `A01`/`A02` views, `AccessDenied` guard, and Postgres 16 CI service container.
+- **Phase 2 (Public Discovery & Guidance `P01–P06`)**: Allow-listed public directory (with case-insensitive `skill` filter), `/public/directory/{id}`, `/public/opportunities/{id}`, `/public/guidance` (8 prepared demo cards), dynamic routes, bounded `pendingOpportunityId`, and `P01–P06` Svelte views.
+- **Phase 3 (Shared Intake, Privacy Choices, & Creative Home `R01–R02`, `C01–C02`)**: RA 11904 domain/sub-sector validation, SHA-256 `public_content_fingerprint`, `CCZ-XXXX` references, possible-duplicate flagging, `changes_requested` resubmission, instant visibility opt-out, `human_review`/`withdrawal` cases, and `R01–R02`/`C01–C02` views.
+- **Phase 4 (Coordinator Workspace `F01–F02` & Encrypted Offline Sync)**: Transactional `Idempotency-Key` replay, `409 version_conflict` with `currentRecord` snapshot, site-scoped coordinator endpoints (list, detail, follow-up notes, consented profile updates, claim-token issuance), Web Crypto 256-bit `AES-GCM` IndexedDB offline queue with automatic wipe on logout, field-by-field `conflictDiff`, and static-only Service Worker skipping `/api/`.
+- **Phase 5 (Council Review Queue `M01`, Application Review `M02`, Duplicate Linking, & Cases)**: 10 council endpoints enforcing review-before-approve, duplicate blocking, separate membership vs public-content approval, non-merging duplicate linking with separately stored `linkedRecords` histories, case resolution (`reopen_review`, `uphold_decline`, `resolved`), and `M01`/`M02` views.
+- **Phase 6 (Opportunities `M03–M04`, Referral Tracker `M05`, Capacity Locking, & Creative Referrals `C03`)**: Row-locked (`SELECT ... FOR UPDATE`) capacity enforcement, material-edit reconfirmation revert, cancellation cascade, coordinator-relayed responses/withdrawals/outcome corrections, private verified candidate invitations, outcome corrections, and `M03–M05`/`C03` views.
+- **Phase 7 (Council Overview Reporting & Role-Scoped Notifications)**: Live `GET /api/v1/council/overview` (excluding duplicate aliases from record totals, cumulative `referralFunnel` with chronological `outcome_corrected` reversal/re-completion tracking) and `GET /api/v1/notifications` (excluding internal notes and duplicate events from creative/coordinator feeds), wired into `M01`, `F01`, `C01`, and `C03`.
+- **Phase 8 (Full-Stack E2E CI, Legacy Root Cleanup, & Docs)**: Added full-stack Playwright + `@axe-core/playwright` E2E & accessibility suite in `apps/web/e2e/`, updated `.github/workflows/check.yml` and `.github/workflows/ci.yml` (preserving required branch-protection job names), retired superseded root React prototype files, and updated `README.md` and `context/progress-tracker.md`.
+
+## Support and guidance preparation — 2026-12-20
+
+- Expanded P06 from three placeholder cards to eight prepared demo guidance cards across Registration and permits, Work and rights, and Support and referrals, each with practical points, a next-step link where useful, a neutral source label, and a last-reviewed date.
+- Added a topic filter (accessible pressed states and live result count), an explicit prepared-for-council-review disclaimer, and next-step actions to registration, help route, opportunities, and the directory. No real authorities are named or linked, and the copy stays labeled as pending council confirmation.
+
+## Creative sub-sector taxonomy — 2026-12-20
+
+- Team-approved extension: capture a required creative sub-sector under the chosen domain, alongside the existing domain and free-text specific practice. Sub-sector options are a demo transcription of the industry lists in RA 11904 Section 3 (for example Traditional Cultural Expressions → Gastronomy and culinary practices) and are labeled as pending council confirmation.
+- Domain and sub-sector are validated together; both join the allow-listed public projection, public-content fingerprint, and directory filters/search. Wired through intake, review readback, profile editing, conflict diff, coordinator/council record views, and fixtures.
+- Persisted shape advances to schema version 5 with the existing compatibility reset notice.
 
 ## Governance and frontend refurnish — 2026-12-16
 
@@ -163,7 +187,7 @@ User-approved choice: **Domain + free-text practice**. The attached feedback ide
 - Fixed route-heading focus overriding a requested intake-field focus. Known rendered intake controls receive focus; unknown or absent targets fall back to the heading.
 - Canonical product/UI/spec/architecture/code-standard documentation and README reconciled with the approved revision.
 
-Same routing: gpt-6-luna implementation, independent Sol Senior source/UI review, root integration. Sol approved after fixture classification accuracy and accessible helper/focus repairs. Domain validation, public projection/filtering, and domain-only review tests were observed red before implementation, then green.
+Same routing: gpt-6-luna implementation, independent Sol Senior source/UI review, root integration. The later sub-sector extension uses the same flow. Sol approved after fixture classification accuracy and accessible helper/focus repairs. Domain validation, public projection/filtering, and domain-only review tests were observed red before implementation, then green.
 
 Verified code commit: **45f9439a115b4a600c12d14ae2975b9f2035bf37**. This tracker change is documentation-only after that commit.
 

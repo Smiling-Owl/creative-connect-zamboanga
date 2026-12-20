@@ -1,0 +1,507 @@
+pub mod auth;
+pub mod coordinator;
+pub mod council;
+pub mod opportunities;
+pub mod overview;
+pub mod records;
+pub mod referrals;
+
+use axum::extract::{Path, Query, State};
+use axum::routing::get;
+use axum::{Json, Router};
+use serde::Deserialize;
+use serde_json::Value;
+use sqlx::PgPool;
+use utoipa::OpenApi;
+use uuid::Uuid;
+
+use crate::auth::AuthUser;
+use crate::domain::guidance::{
+    guidance_response, GuidanceItem, GuidanceResponse, GuidanceTopicEntry,
+};
+use crate::domain::policy::Role;
+use crate::domain::records::EvidenceItem;
+use crate::domain::taxonomy::{taxonomy_entries, DomainTaxonomyEntry};
+use crate::domain::types::{
+    HealthResponse, PublicCreativeProfile, PublicEvidenceItem, PublicOpportunity,
+};
+use crate::error::ApiError;
+use crate::routes::auth::{ClaimRequest, LoginRequest, SessionSummary, SignupRequest};
+use crate::routes::coordinator::{
+    ClaimTokenResponse, CoordinatorNotePayload, CoordinatorProfileUpdatePayload,
+    CoordinatorRecordResponse,
+};
+use crate::routes::council::{
+    ApproveRecordPayload, CouncilNotesPayload, CouncilQueueItem, CouncilRecordDetail,
+    CouncilRecordResponse, LinkedRecordHistory, PublicReviewPayload, ReasonPayload,
+    ResolveCasePayload, ResolveDuplicatePayload,
+};
+use crate::routes::opportunities::{
+    CancelOpportunityPayload, CouncilOpportunityDto, OpportunityPayload,
+};
+use crate::routes::overview::{
+    CouncilOverviewResponse, CoverageBySourceSummary, DirectoryCoverageSummary, ExceptionsSummary,
+    NotificationItem, NotificationsResponse, OpportunitiesSummary, PendingReviewsSummary,
+    RecordsByStatusSummary, ReferralFunnelSummary, ReferralsCurrentSummary, SiteCoverageItem,
+};
+use crate::routes::records::{
+    AuditEventDto, CaseDto, CreateCasePayload, CreativeHomeResponse, CreativeRecordDetail,
+    IntakePayload, UpdateRecordPayload, VisibilityPayload,
+};
+use crate::routes::referrals::{
+    ConfirmReferralPayload, InviteCreativePayload, OpportunityReferralsResponse,
+    RecordOutcomePayload, ReferralDto, ReferralReasonPayload, RespondReferralPayload,
+    ReviewReferralPayload, VerifiedCandidateDto,
+};
+
+#[derive(Clone)]
+pub struct AppState {
+    pub pool: PgPool,
+    pub cookie_secure: bool,
+}
+
+#[derive(OpenApi)]
+#[openapi(
+    paths(
+        health,
+        get_taxonomy,
+        list_public_directory,
+        get_public_directory_profile,
+        list_public_opportunities,
+        get_public_opportunity,
+        get_public_guidance,
+        auth::signup,
+        auth::login,
+        auth::logout,
+        auth::me,
+        auth::list_sessions,
+        auth::revoke_session,
+        auth::claim_account,
+        records::create_record,
+        records::get_my_record,
+        records::get_record,
+        records::update_record,
+        records::set_visibility,
+        records::create_case,
+        coordinator::list_site_records,
+        coordinator::get_site_record,
+        coordinator::add_followup_note,
+        coordinator::update_site_profile,
+        coordinator::issue_claim_token,
+        council::list_queue,
+        council::get_council_record,
+        council::update_internal_notes,
+        council::start_review,
+        council::approve_record,
+        council::request_changes,
+        council::decline_record,
+        council::review_public_content,
+        council::resolve_duplicate,
+        council::resolve_case,
+        opportunities::list_opportunities,
+        opportunities::create_opportunity,
+        opportunities::get_opportunity,
+        opportunities::update_opportunity,
+        opportunities::publish_opportunity,
+        opportunities::close_opportunity,
+        opportunities::cancel_opportunity,
+        referrals::list_my_referrals,
+        referrals::express_interest,
+        referrals::respond_referral,
+        referrals::withdraw_referral,
+        referrals::request_outcome_correction,
+        referrals::list_opportunity_referrals,
+        referrals::invite_creative,
+        referrals::review_referral,
+        referrals::confirm_referral,
+        referrals::record_outcome,
+        overview::get_council_overview,
+        overview::list_notifications
+    ),
+    components(schemas(
+        HealthResponse,
+        DomainTaxonomyEntry,
+        PublicCreativeProfile,
+        PublicEvidenceItem,
+        PublicOpportunity,
+        GuidanceTopicEntry,
+        GuidanceItem,
+        GuidanceResponse,
+        AuthUser,
+        Role,
+        SignupRequest,
+        LoginRequest,
+        ClaimRequest,
+        SessionSummary,
+        EvidenceItem,
+        IntakePayload,
+        UpdateRecordPayload,
+        VisibilityPayload,
+        CreateCasePayload,
+        CreativeRecordDetail,
+        AuditEventDto,
+        CaseDto,
+        CreativeHomeResponse,
+        CoordinatorRecordResponse,
+        CoordinatorNotePayload,
+        CoordinatorProfileUpdatePayload,
+        ClaimTokenResponse,
+        CouncilRecordDetail,
+        CouncilQueueItem,
+        LinkedRecordHistory,
+        CouncilRecordResponse,
+        CouncilNotesPayload,
+        ApproveRecordPayload,
+        ReasonPayload,
+        PublicReviewPayload,
+        ResolveDuplicatePayload,
+        ResolveCasePayload,
+        CouncilOpportunityDto,
+        OpportunityPayload,
+        CancelOpportunityPayload,
+        ReferralDto,
+        VerifiedCandidateDto,
+        OpportunityReferralsResponse,
+        RespondReferralPayload,
+        ReferralReasonPayload,
+        InviteCreativePayload,
+        ReviewReferralPayload,
+        ConfirmReferralPayload,
+        RecordOutcomePayload,
+        PendingReviewsSummary,
+        RecordsByStatusSummary,
+        DirectoryCoverageSummary,
+        OpportunitiesSummary,
+        ReferralsCurrentSummary,
+        ReferralFunnelSummary,
+        ExceptionsSummary,
+        CoverageBySourceSummary,
+        SiteCoverageItem,
+        CouncilOverviewResponse,
+        NotificationItem,
+        NotificationsResponse,
+        crate::error::ErrorBody
+    )),
+    info(
+        title = "JUNTO (Creative Connect Zamboanga) API",
+        version = "0.1.0",
+        description = "Pilot-readiness API for council creative onboarding, directory, and opportunity referrals."
+    )
+)]
+pub struct ApiDoc;
+
+pub fn router(state: AppState) -> Router {
+    Router::new()
+        .route("/api/v1/health", get(health))
+        .route("/api/v1/taxonomy", get(get_taxonomy))
+        .route("/api/v1/public/directory", get(list_public_directory))
+        .route(
+            "/api/v1/public/directory/{id}",
+            get(get_public_directory_profile),
+        )
+        .route(
+            "/api/v1/public/opportunities",
+            get(list_public_opportunities),
+        )
+        .route(
+            "/api/v1/public/opportunities/{id}",
+            get(get_public_opportunity),
+        )
+        .route("/api/v1/public/guidance", get(get_public_guidance))
+        .route("/api/v1/openapi.json", get(openapi_json))
+        .merge(auth::router())
+        .merge(records::router())
+        .merge(coordinator::router())
+        .merge(council::router())
+        .merge(opportunities::router())
+        .merge(referrals::router())
+        .merge(overview::router())
+        .with_state(state)
+}
+
+async fn openapi_json() -> Json<utoipa::openapi::OpenApi> {
+    Json(ApiDoc::openapi())
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/health",
+    responses(
+        (status = 200, description = "Service and database health", body = HealthResponse)
+    )
+)]
+async fn health(State(state): State<AppState>) -> Result<Json<HealthResponse>, ApiError> {
+    sqlx::query_scalar::<_, i32>("SELECT 1")
+        .fetch_one(&state.pool)
+        .await?;
+    Ok(Json(HealthResponse {
+        status: "ok",
+        service: "junto-api",
+        database: "connected",
+    }))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/taxonomy",
+    responses(
+        (status = 200, description = "RA 11904 creative domains and sub-sectors", body = [DomainTaxonomyEntry])
+    )
+)]
+async fn get_taxonomy() -> Json<Vec<DomainTaxonomyEntry>> {
+    Json(taxonomy_entries())
+}
+
+#[derive(Debug, Deserialize)]
+struct DirectoryQuery {
+    domain: Option<String>,
+    subsector: Option<String>,
+    location: Option<String>,
+    skill: Option<String>,
+    q: Option<String>,
+}
+
+#[derive(sqlx::FromRow)]
+struct DirectoryRow {
+    id: Uuid,
+    display_name: String,
+    domain: String,
+    subsector: String,
+    practice: String,
+    skills: Value,
+    general_location: String,
+    evidence_items: Value,
+    updated_at: chrono::DateTime<chrono::Utc>,
+}
+
+impl DirectoryRow {
+    fn into_public_profile(self) -> PublicCreativeProfile {
+        let skills: Vec<String> = serde_json::from_value(self.skills).unwrap_or_default();
+        let raw_evidence: Vec<Value> =
+            serde_json::from_value(self.evidence_items).unwrap_or_default();
+        let evidence = raw_evidence
+            .into_iter()
+            .filter(|item| item.get("approvedForPublic").and_then(Value::as_bool) == Some(true))
+            .filter_map(|item| serde_json::from_value::<PublicEvidenceItem>(item).ok())
+            .collect();
+
+        PublicCreativeProfile {
+            id: self.id,
+            display_name: self.display_name,
+            domain: self.domain,
+            subsector: self.subsector,
+            practice: self.practice,
+            skills,
+            general_location: self.general_location,
+            evidence,
+            updated_at: self.updated_at,
+            council_inquiry_route: "Council-mediated inquiry (pending official ZCCC contact route)"
+                .to_string(),
+        }
+    }
+}
+
+fn clean_filter(value: Option<&str>) -> Option<&str> {
+    value.map(str::trim).filter(|s| !s.is_empty())
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/public/directory",
+    responses(
+        (status = 200, description = "Verified, opted-in, public-content-approved profiles", body = [PublicCreativeProfile])
+    )
+)]
+async fn list_public_directory(
+    State(state): State<AppState>,
+    Query(filter): Query<DirectoryQuery>,
+) -> Result<Json<Vec<PublicCreativeProfile>>, ApiError> {
+    let rows = sqlx::query_as::<_, DirectoryRow>(
+        r#"
+        SELECT id, display_name, domain, subsector, practice, skills, general_location, evidence_items, updated_at
+        FROM creative_records
+        WHERE app_state = 'verified'
+          AND opted_in = true
+          AND public_review_state = 'approved'
+          AND duplicate_linked_to_id IS NULL
+          AND ($1::text IS NULL OR domain = $1)
+          AND ($2::text IS NULL OR subsector = $2)
+          AND ($3::text IS NULL OR general_location = $3)
+          AND (
+            $4::text IS NULL
+            OR display_name ILIKE '%' || $4 || '%'
+            OR practice ILIKE '%' || $4 || '%'
+            OR subsector ILIKE '%' || $4 || '%'
+          )
+          AND (
+            $5::text IS NULL
+            OR EXISTS (
+              SELECT 1
+              FROM jsonb_array_elements_text(skills) AS s(val)
+              WHERE lower(s.val) = lower($5)
+            )
+          )
+        ORDER BY updated_at DESC
+        LIMIT 100
+        "#,
+    )
+    .bind(clean_filter(filter.domain.as_deref()))
+    .bind(clean_filter(filter.subsector.as_deref()))
+    .bind(clean_filter(filter.location.as_deref()))
+    .bind(clean_filter(filter.q.as_deref()))
+    .bind(clean_filter(filter.skill.as_deref()))
+    .fetch_all(&state.pool)
+    .await?;
+
+    let profiles = rows
+        .into_iter()
+        .map(DirectoryRow::into_public_profile)
+        .collect();
+
+    Ok(Json(profiles))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/public/directory/{id}",
+    params(
+        ("id" = Uuid, Path, description = "Creative record ID")
+    ),
+    responses(
+        (status = 200, description = "Allow-listed public creative profile", body = PublicCreativeProfile),
+        (status = 404, description = "Profile not found or not publicly listed", body = crate::error::ErrorBody)
+    )
+)]
+async fn get_public_directory_profile(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<PublicCreativeProfile>, ApiError> {
+    let row = sqlx::query_as::<_, DirectoryRow>(
+        r#"
+        SELECT id, display_name, domain, subsector, practice, skills, general_location, evidence_items, updated_at
+        FROM creative_records
+        WHERE id = $1
+          AND app_state = 'verified'
+          AND opted_in = true
+          AND public_review_state = 'approved'
+          AND duplicate_linked_to_id IS NULL
+        "#,
+    )
+    .bind(id)
+    .fetch_optional(&state.pool)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+
+    Ok(Json(row.into_public_profile()))
+}
+
+#[derive(sqlx::FromRow)]
+struct OpportunityRow {
+    id: Uuid,
+    title: String,
+    kind: String,
+    provider_name: String,
+    description: String,
+    eligibility: String,
+    cost: String,
+    capacity: i32,
+    deadline_date: chrono::NaiveDate,
+    delivery_location: String,
+    next_step: String,
+    contact_route: String,
+    state: String,
+}
+
+impl OpportunityRow {
+    fn into_public_opportunity(self) -> PublicOpportunity {
+        PublicOpportunity {
+            id: self.id,
+            title: self.title,
+            kind: self.kind,
+            provider_name: self.provider_name,
+            description: self.description,
+            eligibility: self.eligibility,
+            cost: self.cost,
+            capacity: self.capacity,
+            deadline_date: self.deadline_date,
+            delivery_location: self.delivery_location,
+            next_step: self.next_step,
+            contact_route: self.contact_route,
+            state: self.state,
+        }
+    }
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/public/opportunities",
+    responses(
+        (status = 200, description = "Published, closed, or cancelled opportunities", body = [PublicOpportunity])
+    )
+)]
+async fn list_public_opportunities(
+    State(state): State<AppState>,
+) -> Result<Json<Vec<PublicOpportunity>>, ApiError> {
+    let rows = sqlx::query_as::<_, OpportunityRow>(
+        r#"
+        SELECT id, title, kind, provider_name, description, eligibility, cost,
+               capacity, deadline_date, delivery_location, next_step, contact_route, state
+        FROM opportunities
+        WHERE state IN ('published', 'closed', 'cancelled')
+        ORDER BY deadline_date ASC
+        LIMIT 100
+        "#,
+    )
+    .fetch_all(&state.pool)
+    .await?;
+
+    let items = rows
+        .into_iter()
+        .map(OpportunityRow::into_public_opportunity)
+        .collect();
+
+    Ok(Json(items))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/public/opportunities/{id}",
+    params(
+        ("id" = Uuid, Path, description = "Opportunity ID")
+    ),
+    responses(
+        (status = 200, description = "Public opportunity detail", body = PublicOpportunity),
+        (status = 404, description = "Opportunity not found or draft", body = crate::error::ErrorBody)
+    )
+)]
+async fn get_public_opportunity(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<PublicOpportunity>, ApiError> {
+    let row = sqlx::query_as::<_, OpportunityRow>(
+        r#"
+        SELECT id, title, kind, provider_name, description, eligibility, cost,
+               capacity, deadline_date, delivery_location, next_step, contact_route, state
+        FROM opportunities
+        WHERE id = $1
+          AND state IN ('published', 'closed', 'cancelled')
+        "#,
+    )
+    .bind(id)
+    .fetch_optional(&state.pool)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+
+    Ok(Json(row.into_public_opportunity()))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/public/guidance",
+    responses(
+        (status = 200, description = "Prepared demo guidance cards pending council review", body = GuidanceResponse)
+    )
+)]
+async fn get_public_guidance() -> Json<GuidanceResponse> {
+    Json(guidance_response())
+}

@@ -4,16 +4,29 @@ Decision markers: **APPROVED** (decided by the team), **PROPOSED** (recommended;
 
 ## Architecture Summary
 
-Phase note (2026-12-16): the project is a long-term product, but this file describes the architecture of the **current prototype phase** only. Production architecture, backend services, real authentication, real data handling, and integrations are future-phase decisions requiring explicit approval and reconciliation of this document; they must not be assumed from the roadmap in `project-overview.md`.
+### Pilot Readiness Refactor — 2026-12-20 (APPROVED by user)
+
+The project is transitioning from the browser-only prototype phase into a **Svelte 5 + Rust full-stack modular monolith** on branch `refactor/svelte-rust` (previous React prototype WIP preserved on `backup/react-prototype-2026-12-20`).
+
+- **Repository layout**:
+  - `apps/api/` — Rust backend (`axum`, `sqlx`, `tokio`, `utoipa`, `argon2`, `tracing`) connected to **PostgreSQL 16+** via SQLx migrations (`apps/api/migrations/`).
+  - `apps/web/` — **Svelte 5** + Vite + TypeScript SPA/PWA preserving the Vinta design tokens (`tokens.css`, `base.css`), WCAG 2.2 AA accessibility, and low-bandwidth mobile budget. Uses generated OpenAPI TypeScript types from `utoipa`, `BrowserRouter`-style clean URLs, and encrypted offline storage (IndexedDB + Web Crypto `AES-GCM`) for coordinator capture.
+  - `docker-compose.yml` — Local PostgreSQL 16 service for development and CI.
+- **Milestone 1 scope**: Real PostgreSQL persistence, transactional state machines (with row-level locking for opportunity capacity, idempotency keys for offline sync, and append-only `audit_events`), HttpOnly session authentication with role/site claims and remote device revocation, single-use account-claim tokens, and encrypted coordinator offline queue. Evidence remains text/links and notifications remain in-app until Milestone 2 (object storage + email/SMS).
+- **Historical prototype note**: The React prototype sections below are retained as the authoritative specification of the domain state machines, invariants, permissions, and 20 views (`P01–P06`, `A01–A02`, `R01–R02`, `C01–C03`, `F01–F02`, `M01–M05`) being migrated slice-by-slice.
+
+---
+
+Phase note (2026-12-16): the project is a long-term product, but this file originally described the architecture of the **current prototype phase** only. Production architecture, backend services, real authentication, real data handling, and integrations are now authorized under the Pilot Readiness Refactor above.
 
 In the current prototype phase, the system is a single static, client-only single-page application. All "system" behavior — accounts, roles, the council's records, the coordinator's device queue, connectivity, review decisions, referrals — is simulated inside one in-browser demo store seeded from fictional fixtures. There is no server, database, API, or network dependency at runtime.
 
 ### Creative classification revision — 2026-10-27
 
-- Team-approved intake now stores `domain` separately from free-text `practice`. A shared domain list follows the nine names in RA 11904 Section 3; illustrative examples do not claim to be the council's pending detailed taxonomy.
-- Domain is validated on submission, included in the allow-listed public projection and public-content fingerprint, and available to directory filtering/search. A change to domain therefore requires public-content review like other published fields.
+- Team-approved intake now stores `domain`, `subsector`, and free-text `practice` separately. A shared domain list follows the nine names in RA 11904 Section 3; sub-sector options are a demo transcription of the Section 3 industry lists and remain labeled as pending council confirmation.
+- Domain and sub-sector are validated together on submission (the sub-sector must belong to the chosen domain), included in the allow-listed public projection and public-content fingerprint, and available to directory filtering/search. A change to either therefore requires public-content review like other published fields.
 - The UI calls the existing `area` field **General location** and explains the intended geographic scope. Fictional location values and privacy boundaries remain intact.
-- Persisted shape uses schema version 4. Under the existing prototype compatibility policy, older saved demo envelopes restore baseline fixtures with a notice; no production-data migration is implied.
+- Persisted shape uses schema version 5 (extended 2026-12-20 for the required sub-sector field). Under the existing prototype compatibility policy, older saved demo envelopes restore baseline fixtures with a notice; no production-data migration is implied.
 
 ### Prototype-phase completion decisions — 2026-10-27 (originally labeled "Remaining MVP decisions")
 
@@ -149,7 +162,7 @@ Conceptual entities (product needs, not a production schema). Identifiers are st
 - **Session**: current role (`guest | creative | coordinator | council`) and persona id. Set by the demo role switch or a simulated sign-in. Not security.
 - **Persona/staff**: fictional coordinators (with site/cohort assignment) and council administrators.
 - **Site**: fictional barangay/SK or school site (e.g., "Demo Site A — barangay hall"), never a real named partner.
-- **CreativeRecord**: display name, name, creative domain, free-text specific practice, skills, general location (`area` internally), interests, follow-up arrangement (`own_channel` with a fictional channel label, or `coordinator_mediated` with the responsible coordinator), work evidence items (`link` text, `sample` description, or `assisted_description`; each with a creator-approved-for-public flag), intake source (`self_service | assisted`, coordinator, site, date), information-use acknowledgment, internal notes, account state (`none | invited | active`), last confirmed date, `version` (incremented on each received change).
+- **CreativeRecord**: display name, name, creative domain, creative sub-sector, free-text specific practice, skills, general location (`area` internally), interests, follow-up arrangement (`own_channel` with a fictional channel label, or `coordinator_mediated` with the responsible coordinator), work evidence items (`link` text, `sample` description, or `assisted_description`; each with a creator-approved-for-public flag), intake source (`self_service | assisted`, coordinator, site, date), information-use acknowledgment, internal notes, account state (`none | invited | active`), last confirmed date, `version` (incremented on each received change).
 - **Application** (one per record): state, council reference (assigned on receipt), review history, duplicate flag and resolution, `receivedAt`.
 - **PublicVisibility** (per record): `optedIn` boolean (default false), public-content review state (`not_submitted | pending | approved | changes_needed`), last approved public field snapshot.
 - **DeviceQueueItem** (coordinator device): local reference, record id, kind (`new_application | correction`), `baseVersion`, transfer status (`waiting | sending | failed | conflict | delivered`), attempts, last error, idempotency key.

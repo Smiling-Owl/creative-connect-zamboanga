@@ -1,114 +1,91 @@
-# JUNTO
+# JUNTO — Creative Connect Zamboanga
 
-A browser-only clickable prototype for a proposed community-assisted creative onboarding, directory, and opportunity-referral service.
+A pilot-readiness full-stack modular monolith for community-assisted creative onboarding, directory discovery, council review, and opportunity referrals.
 
-**This is not an official council website.** It is a proposed service concept for demonstration. All people, sites, providers, contact routes, opportunities, and outcomes in the demo are fictional. The council has not approved the service, its wording, or any contact route.
+**This is not an official council website.** All seeded people, sites, providers, contact routes, opportunities, and outcomes in local/demo environments are fictional (`.invalid` emails). Official council wording, sub-sector lists, guidance sources, and contact routes remain pending council approval.
 
-## What it is
+## Architecture (`refactor/structure`)
 
-- A single static web application (React, TypeScript, Vite) that runs entirely in the browser.
-- A simulated service across four roles: guest, creative, community coordinator, and council administrator.
-- A walk-through of the MVP journeys: public discovery, self-service and assisted registration, an offline device queue with simulated sending, council review and corrections, verified membership, opportunity referrals, and outcomes.
-- Demo controls for choosing a persona, simulating connection and a failed send, and resetting the data. They sit outside the product and are labeled as such.
+The repository migrated from the browser-only React prototype (preserved on `backup/react-prototype-2026-12-20`) to a **Svelte 5 + Rust + PostgreSQL 16** full-stack architecture:
 
-## What it is not
-
-- Not a real service, a business permit, a certification, or an official council channel. Verification means council membership checks passed; it is not a rating of work.
-- Not a source of work, income, paid placements, or guaranteed places. Opportunities and referrals record support received.
-- Not secure. Personas are a demo session, not sign-in. No password, code, or account is checked or sent. Permission rules run in the browser and are not security.
-- Not connected to a server, database, messaging service, analytics, or any external API. After the page loads, it makes no network requests.
-- Not for real personal data. Do not enter real names, contacts, or evidence.
+- `apps/api/` — Rust backend (`axum 0.8`, `sqlx 0.8`, `tokio`, `utoipa`, `argon2`, `#![forbid(unsafe_code)]`) with SQLx migrations (`apps/api/migrations/`), HttpOnly revocable sessions, role/site authorization policy, transactional state machines with row-level opportunity capacity locking, `Idempotency-Key` offline sync replay, and append-only `audit_events`.
+- `apps/web/` — Svelte 5 + Vite + TypeScript SPA/PWA preserving the Vinta design system (`tokens.css`, `base.css`), WCAG 2.2 AA accessibility, clean URL routing, encrypted coordinator offline queue (IndexedDB + Web Crypto `AES-GCM`), and a static-shell-only Service Worker that explicitly skips `/api/`.
+- `docker-compose.yml` — Local PostgreSQL 16 service for development and integration testing.
 
 ## Prerequisites
 
-- Node.js **22.12 or later** (`engines` in `package.json`).
-- npm (ships with Node.js).
-- For the browser suite: Chromium, installed for Playwright (see Checks).
+- **Docker** (for local PostgreSQL 16 via `docker compose`)
+- **Rust** stable toolchain (`cargo`, `rustfmt`, `clippy`)
+- **Node.js 22+** and **npm**
 
-## Install and run
+## Local Development
 
-```sh
-npm ci
-npm run dev
-```
+1. Start PostgreSQL 16:
+   ```sh
+   docker compose up -d
+   ```
 
-`npm run dev` starts the Vite development server. Open the local URL it prints.
+2. Seed fictional baseline sites, demo accounts, assisted record + claim token, and sample opportunities (idempotent):
+   ```sh
+   cargo run --manifest-path apps/api/Cargo.toml --bin seed
+   ```
 
-For the static production build and the local demonstration:
+3. Start the Rust API (`http://127.0.0.1:8080`, OpenAPI at `/api/v1/openapi.json`):
+   ```sh
+   cargo run --manifest-path apps/api/Cargo.toml --bin junto-api
+   ```
 
-```sh
-npm run build
-npm run preview
-```
+4. Install web dependencies and start the Svelte 5 dev server (`http://localhost:5173`, proxying `/api` to `127.0.0.1:8080`):
+   ```sh
+   npm --prefix apps/web ci
+   npm --prefix apps/web run dev
+   ```
 
-Open the local URL that `npm run preview` prints. The build output in `dist/` uses relative local assets and hash routes, so it does not need a host with special configuration.
+## Seeded Fictional Accounts (Local Dev Only)
 
-## Checks
+All seeded accounts are fictional adults using `.invalid` emails and the local development password **`junto-demo-password-2026`**:
 
-```sh
-npm run typecheck
-npm run lint
-npm test
-npm run build
-npx playwright install chromium   # one-time, if Chromium is not already installed for Playwright
-npm run test:e2e
-```
+| Email | Role | Notes |
+|---|---|---|
+| `jun@demo.invalid` | `creative` | Jun Reyes (fictional) — verified, opted-in, public-content-approved (`CCZ-DEMO-0001`, listed in directory) |
+| `rhea@demo.invalid` | `creative` | Rhea Santos (fictional) — `received`, not opted-in (`CCZ-DEMO-0002`, private) |
+| `coord-a@demo.invalid` | `coordinator` | Mateo Cruz (fictional) — assigned to Demo Site A (`SITE-A`) |
+| `coord-b@demo.invalid` | `coordinator` | Carla Dizon (fictional) — assigned to Demo Site B (`SITE-B`) |
+| `council@demo.invalid` | `council` | Elena Navarro (fictional) — council reviewer & opportunity manager |
 
-- `npm test` runs the Vitest domain and unit tests.
-- `npm run test:e2e` builds the app and starts its own preview server on port 4173. Keep that port free, or choose another. In PowerShell:
+Mika's unlinked assisted record (`CCZ-DEMO-0003`, verified, private) can be claimed on `/access` using the demo claim token **`junto-demo-claim-mika-0001`**.
 
-  ```powershell
-  $env:PLAYWRIGHT_PORT = '4187'
-  npm run test:e2e
+## Verification & CI Checks
+
+GitHub Actions runs both `.github/workflows/check.yml` (on pushes) and `.github/workflows/ci.yml` (on PRs/pushes to `main`):
+
+- **Rust API (`apps/api/`)** against PostgreSQL 16:
+  ```sh
+  cargo fmt --manifest-path apps/api/Cargo.toml --check
+  cargo clippy --manifest-path apps/api/Cargo.toml --all-targets -- -D warnings
+  DATABASE_URL=postgres://junto:junto_dev_password@localhost:5432/junto_dev cargo test --manifest-path apps/api/Cargo.toml
+  ```
+- **Svelte Web (`apps/web/`)**:
+  ```sh
+  npm --prefix apps/web run check
+  npm --prefix apps/web test
+  npm --prefix apps/web run build
+  ```
+- **Full-Stack E2E & Accessibility (`apps/web/e2e/`)** (with seeded `junto-api` running on `127.0.0.1:8080`):
+  ```sh
+  npx --prefix apps/web playwright install chromium
+  npm --prefix apps/web run test:e2e
   ```
 
-- The browser suite covers the main and alternate journeys, exception paths, role access, persistence and Reset, a network guard, axe scans, keyboard runs, and 320/360/768/1280 px layout. Passing these checks is not a claim of full accessibility certification.
+## Boundaries & Current Scope
 
-## Reset
-
-Open **Demo controls — not part of the service** (the dashed bar at the top; collapsed by default), choose **Reset demo data**, then confirm **Reset demo data** in the dialog. Reset restores the fictional baseline records, opportunities, audit history, and settings, and clears this browser's saved copy.
-
-Demo data is saved only in this browser (`localStorage`, key `ccz-demo:v1`). If storage is blocked, the prototype runs in memory and progress is lost on reload.
-
-## Personas
-
-Choose a persona in **Demo controls**. Each is fictional.
-
-| Persona | Role in the demo |
-|---|---|
-| Guest visitor | Public visitor: directory, opportunities, guidance. |
-| Mika (fictional illustrator) | No account yet. Her record is being registered by Site A. |
-| Jun (fictional video editor) | Self-service creative with a draft in progress. |
-| Rhea (fictional designer, verified) | Verified and listed. Has an offer and a recorded outcome. |
-| Noel (fictional filmmaker, verified) | Self-service, verified, and listed. Expressed interest in a workshop. |
-| Coordinator — Demo Site A | Assigned to the fictional barangay hall site only. |
-| Coordinator — Demo Site B | Assigned to the fictional school site only. |
-| Council administrator (fictional) | Reviews records, manages opportunities and referrals. |
-
-## Known limitations
-
-- **Simulated security and sign-in.** No real authentication, password handling, or permission enforcement. Role access is a prototype rule only.
-- **Simulated offline and sync.** The coordinator's device queue is a browser simulation. There is no real device storage security, background sync, or retry scheduling; a "next send fails" switch simulates failure.
-- **Simulated messaging.** Codes, invitations, and notifications are on-screen examples. No SMS or email is sent.
-- **Fictional data only.** Adults, sites, providers, opportunities, and outcomes are invented and labeled. Council rules, sub-sector lists, guidance sources, and contact routes are placeholders pending council approval.
-- **English only.** No translation.
-- **No export.** The prototype does not export records, files, or reports, and it accepts no file uploads.
-- **Storage.** Saved demo data is versioned. Older saved data is reset to the starting data with a notice. Blocked storage means in-memory use only.
-- **Sites review version.** Private Sites version 2 preserves the latest JUNTO branding and modern Vinta design. Version 1 used an outdated pre-theme baseline and is superseded. Neither version has been deployed; the local static build remains the meeting fallback. Hosting does not add shared records or real accounts, messaging, or synchronization. See `SITES.md` for source ownership and version history.
-- **Accessibility checks are automated.** Axe, keyboard, and zoom-approximation checks run in the browser suite. A manual screen-reader check and a 200% zoom check on the presenting machine are not recorded here.
-- **Browser coverage.** The browser suite runs on desktop Chromium only.
+- Verification confirms council membership checks; it is not a quality rating, certification, or guarantee of work.
+- Opportunity outcomes record support received, never paid work or income.
+- Notifications are in-app examples derived from `audit_events` — no SMS or email is sent in Milestone 1.
+- Never enter real personal data, real credentials, or official council branding into local/demo environments.
 
 ## Documentation
 
-- `DEMO.md`: the single demonstration script (main and alternate stories, talking points, pre-demo checklist, presenter-laptop checklist, and handoff record).
-- `SITES.md`: saved Sites review versions, source ownership, and publication boundaries.
-- `context/`: the product scope, architecture, UI rules, code standards, feature specifications, and progress tracker. Read `AGENTS.md` before changing the project.
-- Operational requirements for any future hosting, real authentication, consent handling, or data protection are not defined in this prototype. Record them in `context/` before they are built.
-
-## Project map
-
-- `src/domain/`: pure state transitions, permissions, public projections, and selectors.
-- `src/fixtures/`: fictional baseline records, opportunities, and personas.
-- `src/state/`: demo state and local persistence.
-- `src/views/`: role views and shared intake.
-- `tests/e2e/`: browser journey, accessibility, and responsive tests.
+- `AGENTS.md`: agent and repository conventions.
+- `context/`: authoritative product scope, architecture, UI rules, code standards, feature specs, and progress tracker.
+- `DEMO.md` & `SITES.md`: historical demonstration script and review-site notes.

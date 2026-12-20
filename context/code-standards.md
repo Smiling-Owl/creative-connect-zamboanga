@@ -1,5 +1,17 @@
 # Code Standards
 
+Project-specific conventions. As of 2026-12-20 (`refactor/svelte-rust`), new work targets the **Svelte 5 + Rust (Axum + SQLx + PostgreSQL)** architecture under `apps/web/` and `apps/api/`. Historical React prototype conventions below remain as reference for the domain rules and views being migrated.
+
+## Svelte 5 + Rust Conventions (`refactor/svelte-rust`)
+
+- **Rust (`apps/api/`)**: Edition 2021+, `#![forbid(unsafe_code)]`, `clippy::all` clean, `rustfmt` formatted. All domain mutations run inside explicit SQLx transactions (`sqlx::Transaction`) and append an `audit_events` row in the same transaction. Never expose private fields in public DTOs — public endpoints serialize dedicated allow-listed structs (`PublicCreativeProfile`, `PublicOpportunity`).
+- **PostgreSQL (`apps/api/migrations/`)**: Sequential SQL migrations (`0001_initial.sql`, ...). Use `uuid` PKs, `timestamptz`, `text`, explicit `CHECK` constraints, indexed foreign keys, and partial unique indexes for domain invariants (one referral per creative/opportunity, one creative record per user account, unique idempotency keys).
+- **Svelte 5 (`apps/web/`)**: TypeScript `strict` mode, Svelte 5 runes (`$state`, `$derived`, `$effect`), plain CSS using the Vinta design tokens (`src/styles/tokens.css`, `base.css`). No `innerHTML` / `{@html}` on user-supplied strings. Keep initial JS/CSS bundles lightweight for low-bandwidth mobile devices.
+
+---
+
+*(Historical prototype conventions below)*
+
 Project-specific conventions for the current Vite + React + TypeScript prototype phase of this long-term project. The layout below is the implemented one; deviations from the original plan are noted inline. These standards apply until an approved later phase changes the architecture; do not infer backend, real-data, or production-auth work from the long-term roadmap.
 
 ## Language / Framework Conventions
@@ -21,7 +33,7 @@ src/
   labels.ts                # the only place for user-facing status wording (ui-context vocabulary)
   domain/                  # pure rules: no React, no storage, no Date.now()
     types.ts               # entities, state unions, Result and Ctx
-    taxonomy.ts            # nine statutory creative-domain names
+    taxonomy.ts            # nine statutory creative domains and demo sub-sectors
     core.ts                # clone, deterministic ids, audit log, reasons, lookups
     policy.ts              # can(actor, action, target): frontend representation, not security
     application.ts         # intake validation, receipt, review, duplicates, profile updates
@@ -60,7 +72,7 @@ Feature 03 update (2026-10-27): P01–P06 and A01–A02 are implemented under `s
 
 Feature 04 update (2026-10-27): R01/R02 and C01 live under `src/views/intake/` (split into form, review, creative home, and shared helpers on 2026-12-16; `IntakeViews.tsx` is a thin re-export). `intakeValidationErrors` supplies field keys/messages; `validateIntake` retains the domain result contract. `projectPublicIntake` produces an unpublished preview using the same allow-list boundary and `PublicProfileCard` as P03. UI progress/receipt context is persisted separately from domain draft fields in schema version 3. `tests/e2e/intake.spec.ts` covers intake/status and alternate branches without adding production test backdoors or council-review screens.
 
-Classification revision (2026-10-27): the required domain field extends intake, projection, public-content fingerprint, and directory filtering; specific practice is free text. Persisted shape is now schema version 4, using the existing mismatch/reset notice. Visible location labels use **General location**, retaining internal `area` and fictional values.
+Classification revision (2026-10-27; sub-sector extension 2026-12-20): required domain and matching sub-sector fields extend intake, projection, public-content fingerprint, and directory filtering; sub-sector options are a demo transcription of RA 11904 Section 3 industry lists and labeled pending council confirmation; specific practice remains free text. Persisted shape is now schema version 5, using the existing mismatch/reset notice. Visible location labels use **General location**, retaining internal `area` and fictional values.
 
 Features 05–07 update (2026-10-27): F01/F02 under `src/views/coordinator/`; M01/M02/C02 under `src/views/council/`; M03–M05 under `src/views/council/`; C03 in `src/views/intake/CreativeReferralViews.tsx`. The coordinator, council, and opportunity modules were split by screen on 2026-12-16; the old plural files are thin re-exports. Browser coverage: `coordinator.spec.ts`, `council-profile.spec.ts`, `opportunities.spec.ts`.
 
@@ -93,7 +105,7 @@ Refactor hardening (2026-12-16): added direct unit tests for the demo store (`sr
 ## Validation
 
 - Validate at two boundaries: form input (field-level messages and an error summary) and persisted state on load (shape and `schemaVersion`; on failure fall back to baseline fixtures with a notice).
-- Required intake fields are minimal: display name, name for the council record, one valid creative domain, free-text specific creative practice, general location (`area` internally), at least one skill, at least one piece of evidence (link, sample, or description), follow-up arrangement, and the information-use acknowledgment. Never require a portfolio URL, business permit, or government ID.
+- Required intake fields are minimal: display name, name for the council record, one valid creative domain, one matching creative sub-sector, free-text specific creative practice, general location (`area` internally), at least one skill, at least one piece of evidence (link, sample, or description), follow-up arrangement, and the information-use acknowledgment. Never require a portfolio URL, business permit, or government ID.
 - Reasons are required (non-empty, trimmed) for: request changes, decline, not selected, withdraw, cancel, resolve duplicate, human-review decisions, outcome correction, and update change requests.
 
 ## Error Handling

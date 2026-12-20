@@ -66,8 +66,8 @@ v2 rules:
 
 ## Creative classification and location labels
 
-- R01 step 2 uses **Creative domain** (one of the nine RA 11904 domains) followed by **Specific creative practice** (free text, such as video editing). Domain examples help users choose; they are illustrative, not an approved sub-sector list.
-- Carry domain and practice separately through saved drafts, review, the public preview, and listed profiles. Directory domain filters use the public projection only.
+- R01 step 2 uses **Creative domain** (one of the nine RA 11904 domains), **Creative sub-sector** (options shown for the chosen domain; a demo list from RA 11904 Section 3, labeled pending council confirmation), then **Specific creative practice** (free text, such as video editing). Domain examples help users choose.
+- Carry domain, sub-sector, and practice separately through saved drafts, review, the public preview, directory filters, and listed profiles. Directory domain and sub-sector filters use the public projection only.
 - Replace the visible label **Broad area** with **General location**. Explain: "Your barangay, district, or general area. Do not enter a street address." The current Area 1/2/3 options remain fictional demo values. Internal field name `area` is unchanged.
 
 ## Layout Principles
