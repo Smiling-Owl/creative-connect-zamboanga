@@ -18,13 +18,15 @@ export type RouteName =
   | StaticRoutePath
   | '/directory/:id'
   | '/opportunities/:id'
-  | '/coordinator/records/:id';
+  | '/coordinator/records/:id'
+  | '/council/applications/:id';
 
 export type RoutePath =
   | StaticRoutePath
   | `/directory/${string}`
   | `/opportunities/${string}`
-  | `/coordinator/records/${string}`;
+  | `/coordinator/records/${string}`
+  | `/council/applications/${string}`;
 
 export interface MatchedRoute {
   name: RouteName;
@@ -105,6 +107,17 @@ export function matchRoute(raw: string): MatchedRoute {
     }
   }
 
+  if (segments.length === 3 && segments[0] === 'council' && segments[1] === 'applications') {
+    const decodedId = decodeSegment(segments[2]);
+    if (decodedId && isSafeRouteId(decodedId)) {
+      return {
+        name: '/council/applications/:id',
+        path: `/council/applications/${encodeURIComponent(decodedId)}`,
+        params: { id: decodedId },
+      };
+    }
+  }
+
   return { name: '/', path: '/', params: {} };
 }
 
@@ -133,6 +146,7 @@ export function canAccessRoute(role: UserRole, path: RoutePath): boolean {
     case '/coordinator/records/:id':
       return role === 'coordinator';
     case '/council':
+    case '/council/applications/:id':
       return role === 'council';
   }
 }
@@ -186,6 +200,8 @@ export function routeTitle(path: RoutePath): string {
       return 'Assisted record · JUNTO';
     case '/council':
       return 'Council overview · JUNTO';
+    case '/council/applications/:id':
+      return 'Application review · JUNTO';
   }
 }
 

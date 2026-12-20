@@ -18,6 +18,8 @@
   import AccessView from './views/AccessView.svelte';
   import AssistedRecordView from './views/AssistedRecordView.svelte';
   import CoordinatorWorkspaceView from './views/CoordinatorWorkspaceView.svelte';
+  import CouncilQueueView from './views/CouncilQueueView.svelte';
+  import CouncilRecordView from './views/CouncilRecordView.svelte';
   import CreativeHomeView from './views/CreativeHomeView.svelte';
   import CreativeProfileView from './views/CreativeProfileView.svelte';
   import DirectoryView from './views/DirectoryView.svelte';
@@ -95,6 +97,11 @@
     if (itemPath === '/coordinator') {
       return (
         currentMatch.name === '/coordinator' || currentMatch.name === '/coordinator/records/:id'
+      );
+    }
+    if (itemPath === '/council') {
+      return (
+        currentMatch.name === '/council' || currentMatch.name === '/council/applications/:id'
       );
     }
     return currentMatch.name === itemPath;
@@ -250,24 +257,9 @@
     {:else if currentMatch.name === '/coordinator/records/:id' && currentMatch.params.id}
       <AssistedRecordView recordId={currentMatch.params.id} {taxonomy} onNavigate={go} />
     {:else if currentMatch.name === '/council'}
-      <section class="public-stack">
-        <header class="page-header">
-          <p class="view-id">M01</p>
-          <h1>Council overview</h1>
-          <p class="lead">Signed in as {auth.user?.displayName} (Council administrator).</p>
-        </header>
-
-        <article class="public-card">
-          <h2>Council operations</h2>
-          <p>
-            Application review queue, opportunity publishing, and referral tracking will be wired in the next vertical
-            slice.
-          </p>
-          <div class="action-row">
-            <a class="btn btn-secondary" href="/access" onclick={(e) => go('/access', e)}>Manage active sessions</a>
-          </div>
-        </article>
-      </section>
+      <CouncilQueueView onNavigate={go} />
+    {:else if currentMatch.name === '/council/applications/:id' && currentMatch.params.id}
+      <CouncilRecordView recordId={currentMatch.params.id} onNavigate={go} />
     {/if}
   </main>
 

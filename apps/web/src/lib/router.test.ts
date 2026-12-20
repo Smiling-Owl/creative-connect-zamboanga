@@ -69,6 +69,12 @@ describe('router helpers', () => {
       path: '/coordinator/records/00000000-0000-0000-0000-000000000003',
       params: { id: '00000000-0000-0000-0000-000000000003' },
     });
+
+    expect(matchRoute('/council/applications/00000000-0000-0000-0000-000000000004')).toEqual({
+      name: '/council/applications/:id',
+      path: '/council/applications/00000000-0000-0000-0000-000000000004',
+      params: { id: '00000000-0000-0000-0000-000000000004' },
+    });
   });
 
   it('bounds pendingOpportunityId to safe IDs and rejects arbitrary URLs', () => {
@@ -129,6 +135,10 @@ describe('router helpers', () => {
     expect(canAccessRoute('council', '/me/profile')).toBe(false);
     expect(canAccessRoute('council', '/coordinator')).toBe(false);
     expect(canAccessRoute('council', '/council')).toBe(true);
+    expect(canAccessRoute('council', '/council/applications/rec-1')).toBe(true);
+    expect(canAccessRoute('coordinator', '/council/applications/rec-1')).toBe(false);
+    expect(canAccessRoute('creative', '/council/applications/rec-1')).toBe(false);
+    expect(canAccessRoute('guest', '/council/applications/rec-1')).toBe(false);
   });
 
   it('maps roles to default workspace routes and Vinta data-area tokens', () => {

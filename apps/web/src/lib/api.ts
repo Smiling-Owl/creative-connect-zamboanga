@@ -226,6 +226,28 @@ export interface ClaimTokenResponse {
   councilReference: string | null;
 }
 
+export interface CouncilRecordDetail extends CreativeRecordDetail {
+  internalNotes: string;
+  isOverdue: boolean;
+}
+
+export interface CouncilQueueItem {
+  record: CouncilRecordDetail;
+  openCaseCount: number;
+}
+
+export interface LinkedRecordHistory {
+  record: CouncilRecordDetail;
+  history: AuditEventDto[];
+}
+
+export interface CouncilRecordResponse {
+  record: CouncilRecordDetail;
+  history: AuditEventDto[];
+  cases: CaseDto[];
+  linkedRecords: LinkedRecordHistory[];
+}
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -471,4 +493,90 @@ export const api = {
         method: 'POST',
       },
     ),
+
+  councilQueue: (params?: { filter?: string; q?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.filter) query.set('filter', params.filter);
+    if (params?.q) query.set('q', params.q);
+    const qs = query.toString();
+    return fetchJson<CouncilQueueItem[]>(`/api/v1/council/queue${qs ? `?${qs}` : ''}`);
+  },
+
+  councilRecord: (id: string) =>
+    fetchJson<CouncilRecordResponse>(`/api/v1/council/records/${encodeURIComponent(id)}`),
+
+  updateCouncilNotes: (id: string, internalNotes: string) =>
+    fetchJson<CouncilRecordDetail>(`/api/v1/council/records/${encodeURIComponent(id)}/notes`, {
+      method: 'PATCH',
+      body: JSON.stringify({ internalNotes }),
+    }),
+
+  startReview: (id: string) =>
+    fetchJson<CouncilRecordDetail>(
+      `/api/v1/council/records/${encodeURIComponent(id)}/start-review`,
+      {
+        method: 'POST',
+      },
+    ),
+
+  approveRecord: (
+    id: string,
+    body: { approvePublicContent?: boolean; publicChangesReason?: string },
+  ) =>
+    fetchJson<CouncilRecordDetail>(`/api/v1/council/records/${encodeURIComponent(id)}/approve`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  requestRecordChanges: (id: string, reason: string) =>
+    fetchJson<CouncilRecordDetail>(
+      `/api/v1/council/records/${encodeURIComponent(id)}/request-changes`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      },
+    ),
+
+  declineRecord: (id: string, reason: string) =>
+    fetchJson<CouncilRecordDetail>(`/api/v1/council/records/${encodeURIComponent(id)}/decline`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+
+  reviewPublicContent: (
+    id: string,
+    body: { decision: 'approve' | 'request_changes'; reason?: string },
+  ) =>
+    fetchJson<CouncilRecordDetail>(
+      `/api/v1/council/records/${encodeURIComponent(id)}/public-review`,
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      },
+    ),
+
+  resolveDuplicate: (
+    id: string,
+    body: {
+      resolution: 'not_duplicate' | 'link_to_existing';
+      targetRecordId?: string;
+      reason: string;
+    },
+  ) =>
+    fetchJson<CouncilRecordDetail>(
+      `/api/v1/council/records/${encodeURIComponent(id)}/resolve-duplicate`,
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      },
+    ),
+
+  resolveCase: (
+    caseId: string,
+    body: { outcome: 'reopen_review' | 'uphold_decline' | 'resolved'; resolutionNote: string },
+  ) =>
+    fetchJson<CouncilRecordResponse>(`/api/v1/council/cases/${encodeURIComponent(caseId)}/resolve`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
 };

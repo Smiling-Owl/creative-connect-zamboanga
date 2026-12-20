@@ -526,4 +526,73 @@ describe('api client', () => {
       expect.objectContaining({ method: 'POST' }),
     );
   });
+
+  it('calls Phase 5 council queue, review, duplicate, and case endpoints', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => [] })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ record: { id: 'rec-1', internalNotes: '' }, history: [], cases: [], linkedRecords: [] }),
+      })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ id: 'rec-1', appState: 'under_review' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ id: 'rec-1', appState: 'verified' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ id: 'rec-1', duplicateFlag: false }) })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ record: { id: 'rec-1', appState: 'under_review' }, history: [], cases: [], linkedRecords: [] }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await api.councilQueue({ filter: 'pending', q: 'Mika' });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/council/queue?filter=pending&q=Mika',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+
+    await api.councilRecord('rec-1');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/council/records/rec-1',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+
+    await api.startReview('rec-1');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      '/api/v1/council/records/rec-1/start-review',
+      expect.objectContaining({ method: 'POST' }),
+    );
+
+    await api.approveRecord('rec-1', { approvePublicContent: false, publicChangesReason: 'Remove phone' });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      4,
+      '/api/v1/council/records/rec-1/approve',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ approvePublicContent: false, publicChangesReason: 'Remove phone' }),
+      }),
+    );
+
+    await api.resolveDuplicate('rec-1', { resolution: 'not_duplicate', reason: 'Different artist' });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      5,
+      '/api/v1/council/records/rec-1/resolve-duplicate',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ resolution: 'not_duplicate', reason: 'Different artist' }),
+      }),
+    );
+
+    await api.resolveCase('case-1', { outcome: 'reopen_review', resolutionNote: 'New evidence reviewed' });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      6,
+      '/api/v1/council/cases/case-1/resolve',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ outcome: 'reopen_review', resolutionNote: 'New evidence reviewed' }),
+      }),
+    );
+  });
 });

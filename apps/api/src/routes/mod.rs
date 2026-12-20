@@ -1,5 +1,6 @@
 pub mod auth;
 pub mod coordinator;
+pub mod council;
 pub mod records;
 
 use axum::extract::{Path, Query, State};
@@ -26,6 +27,11 @@ use crate::routes::auth::{ClaimRequest, LoginRequest, SessionSummary, SignupRequ
 use crate::routes::coordinator::{
     ClaimTokenResponse, CoordinatorNotePayload, CoordinatorProfileUpdatePayload,
     CoordinatorRecordResponse,
+};
+use crate::routes::council::{
+    ApproveRecordPayload, CouncilNotesPayload, CouncilQueueItem, CouncilRecordDetail,
+    CouncilRecordResponse, LinkedRecordHistory, PublicReviewPayload, ReasonPayload,
+    ResolveCasePayload, ResolveDuplicatePayload,
 };
 use crate::routes::records::{
     AuditEventDto, CaseDto, CreateCasePayload, CreativeHomeResponse, CreativeRecordDetail,
@@ -65,7 +71,17 @@ pub struct AppState {
         coordinator::get_site_record,
         coordinator::add_followup_note,
         coordinator::update_site_profile,
-        coordinator::issue_claim_token
+        coordinator::issue_claim_token,
+        council::list_queue,
+        council::get_council_record,
+        council::update_internal_notes,
+        council::start_review,
+        council::approve_record,
+        council::request_changes,
+        council::decline_record,
+        council::review_public_content,
+        council::resolve_duplicate,
+        council::resolve_case
     ),
     components(schemas(
         HealthResponse,
@@ -95,6 +111,16 @@ pub struct AppState {
         CoordinatorNotePayload,
         CoordinatorProfileUpdatePayload,
         ClaimTokenResponse,
+        CouncilRecordDetail,
+        CouncilQueueItem,
+        LinkedRecordHistory,
+        CouncilRecordResponse,
+        CouncilNotesPayload,
+        ApproveRecordPayload,
+        ReasonPayload,
+        PublicReviewPayload,
+        ResolveDuplicatePayload,
+        ResolveCasePayload,
         crate::error::ErrorBody
     )),
     info(
@@ -127,6 +153,7 @@ pub fn router(state: AppState) -> Router {
         .merge(auth::router())
         .merge(records::router())
         .merge(coordinator::router())
+        .merge(council::router())
         .with_state(state)
 }
 
