@@ -209,7 +209,6 @@ impl PendingInviteRow {
 
 #[derive(sqlx::FromRow)]
 struct TargetStaffRow {
-    id: Uuid,
     role: String,
     site_id: Option<Uuid>,
     is_active: bool,
@@ -658,7 +657,7 @@ pub async fn update_staff(
     let mut tx = state.pool.begin().await?;
     let target = sqlx::query_as::<_, TargetStaffRow>(
         r#"
-        SELECT id, role, site_id, is_active
+        SELECT role, site_id, is_active
         FROM users
         WHERE id = $1
           AND role IN ('coordinator', 'council')
