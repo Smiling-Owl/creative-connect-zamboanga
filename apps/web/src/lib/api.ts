@@ -334,6 +334,91 @@ export interface OpportunityReferralsResponse {
   candidates: VerifiedCandidateDto[];
 }
 
+export interface SiteCoverageItem {
+  siteId: string;
+  siteName: string;
+  recordCount: number;
+}
+
+export interface CouncilOverviewResponse {
+  windowLabel: string;
+  excludesDeviceDraftsNote: string;
+  pendingReviews: {
+    newOrResubmitted: number;
+    underReview: number;
+    pendingProfileUpdates: number;
+    openCases: number;
+    overdue: number;
+  };
+  recordsByStatus: {
+    total: number;
+    received: number;
+    underReview: number;
+    changesRequested: number;
+    verified: number;
+    declined: number;
+    linkedAliasesExcluded: number;
+  };
+  directoryCoverage: {
+    verifiedTotal: number;
+    listed: number;
+    privateVerified: number;
+  };
+  opportunities: {
+    total: number;
+    draft: number;
+    published: number;
+    closed: number;
+    cancelled: number;
+  };
+  referralsCurrent: {
+    total: number;
+    interest: number;
+    underReview: number;
+    offered: number;
+    accepted: number;
+    confirmed: number;
+    completed: number;
+    didNotAttend: number;
+    awaitingFollowUp: number;
+    declined: number;
+    notSelected: number;
+    cancelled: number;
+  };
+  referralFunnel: {
+    baseStarted: number;
+    offered: number;
+    accepted: number;
+    confirmed: number;
+    attended: number;
+  };
+  exceptions: {
+    unresolvedDuplicates: number;
+    declinedRecords: number;
+    openCases: number;
+    cancelledReferrals: number;
+  };
+  coverageBySource: {
+    selfService: number;
+    assisted: number;
+  };
+  coverageBySite: SiteCoverageItem[];
+}
+
+export interface NotificationItem {
+  id: number;
+  summary: string;
+  linkPath: string;
+  entityType: string;
+  action: string;
+  createdAt: string;
+}
+
+export interface NotificationsResponse {
+  disclaimer: string;
+  items: NotificationItem[];
+}
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -773,4 +858,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ reason }),
     }),
+
+  councilOverview: () => fetchJson<CouncilOverviewResponse>('/api/v1/council/overview'),
+
+  notifications: () => fetchJson<NotificationsResponse>('/api/v1/notifications'),
 };

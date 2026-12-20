@@ -3,7 +3,9 @@
   import { api, ApiClientError, type AppState, type CouncilQueueItem } from '../lib/api';
   import type { RoutePath } from '../lib/router.svelte';
   import Badge, { type BadgeTone } from '../components/Badge.svelte';
+  import CouncilOverviewPanel from '../components/CouncilOverviewPanel.svelte';
   import Notice from '../components/Notice.svelte';
+  import NotificationList from '../components/NotificationList.svelte';
 
   interface Props {
     onNavigate: (path: RoutePath, event?: MouseEvent) => void;
@@ -96,11 +98,13 @@
 <section class="public-stack" aria-labelledby="council-queue-heading">
   <header class="page-header">
     <p class="view-id">M01</p>
-    <h1 id="council-queue-heading">Council review queue</h1>
+    <h1 id="council-queue-heading">Council overview &amp; review queue</h1>
     <p class="lead">
       Review creative applications, resolve possible duplicates, approve public-content updates, and handle open cases.
     </p>
   </header>
+
+  <CouncilOverviewPanel />
 
   <div class="action-row" role="group" aria-label="Filter review queue">
     {#each filters as f (f.id)}
@@ -202,6 +206,8 @@
       {/each}
     </ul>
   {/if}
+
+  <NotificationList {onNavigate} />
 </section>
 
 <style>

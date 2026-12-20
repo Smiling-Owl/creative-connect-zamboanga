@@ -679,4 +679,42 @@ describe('api client', () => {
       }),
     );
   });
+
+  it('fetches Phase 7 council overview and role-scoped notifications', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          windowLabel: 'All received records to date',
+          excludesDeviceDraftsNote:
+            'Received council records only; coordinator device drafts and unsent queues are excluded.',
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          disclaimer: 'In-app example — no SMS or email is sent.',
+          items: [{ id: 1, summary: 'Application submitted', linkPath: '/me' }],
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const overview = await api.councilOverview();
+    expect(overview.windowLabel).toBe('All received records to date');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/council/overview',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+
+    const notifs = await api.notifications();
+    expect(notifs.disclaimer).toBe('In-app example — no SMS or email is sent.');
+    expect(notifs.items).toHaveLength(1);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/notifications',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+  });
 });

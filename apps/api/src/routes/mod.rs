@@ -2,6 +2,7 @@ pub mod auth;
 pub mod coordinator;
 pub mod council;
 pub mod opportunities;
+pub mod overview;
 pub mod records;
 pub mod referrals;
 
@@ -37,6 +38,11 @@ use crate::routes::council::{
 };
 use crate::routes::opportunities::{
     CancelOpportunityPayload, CouncilOpportunityDto, OpportunityPayload,
+};
+use crate::routes::overview::{
+    CouncilOverviewResponse, CoverageBySourceSummary, DirectoryCoverageSummary, ExceptionsSummary,
+    NotificationItem, NotificationsResponse, OpportunitiesSummary, PendingReviewsSummary,
+    RecordsByStatusSummary, ReferralFunnelSummary, ReferralsCurrentSummary, SiteCoverageItem,
 };
 use crate::routes::records::{
     AuditEventDto, CaseDto, CreateCasePayload, CreativeHomeResponse, CreativeRecordDetail,
@@ -108,7 +114,9 @@ pub struct AppState {
         referrals::invite_creative,
         referrals::review_referral,
         referrals::confirm_referral,
-        referrals::record_outcome
+        referrals::record_outcome,
+        overview::get_council_overview,
+        overview::list_notifications
     ),
     components(schemas(
         HealthResponse,
@@ -160,6 +168,18 @@ pub struct AppState {
         ReviewReferralPayload,
         ConfirmReferralPayload,
         RecordOutcomePayload,
+        PendingReviewsSummary,
+        RecordsByStatusSummary,
+        DirectoryCoverageSummary,
+        OpportunitiesSummary,
+        ReferralsCurrentSummary,
+        ReferralFunnelSummary,
+        ExceptionsSummary,
+        CoverageBySourceSummary,
+        SiteCoverageItem,
+        CouncilOverviewResponse,
+        NotificationItem,
+        NotificationsResponse,
         crate::error::ErrorBody
     )),
     info(
@@ -195,6 +215,7 @@ pub fn router(state: AppState) -> Router {
         .merge(council::router())
         .merge(opportunities::router())
         .merge(referrals::router())
+        .merge(overview::router())
         .with_state(state)
 }
 

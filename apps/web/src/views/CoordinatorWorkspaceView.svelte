@@ -8,6 +8,7 @@
   import type { RoutePath } from '../lib/router.svelte';
   import Badge, { type BadgeTone } from '../components/Badge.svelte';
   import Notice from '../components/Notice.svelte';
+  import NotificationList from '../components/NotificationList.svelte';
 
   interface Props {
     onNavigate: (path: RoutePath, event?: MouseEvent) => void;
@@ -384,4 +385,6 @@
       </ul>
     {/if}
   </section>
+
+  <NotificationList {onNavigate} />
 </section>

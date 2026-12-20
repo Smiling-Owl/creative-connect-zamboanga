@@ -12,6 +12,7 @@
   import type { RoutePath } from '../lib/router.svelte';
   import Badge, { type BadgeTone } from '../components/Badge.svelte';
   import Notice from '../components/Notice.svelte';
+  import NotificationList from '../components/NotificationList.svelte';
 
   interface Props {
     onNavigate: (path: RoutePath, event?: MouseEvent) => void;
@@ -281,27 +282,7 @@
       </article>
     {/if}
 
-    <section class="public-card" aria-labelledby="notifications-heading">
-      <h2 id="notifications-heading">In-app notifications</h2>
-      <p class="muted">In-app example — no SMS or email is sent.</p>
-      {#if (home?.history ?? []).length === 0}
-        <p class="muted">No activity notices yet.</p>
-      {:else}
-        <ul class="notification-list">
-          {#each (home?.history ?? []).slice(0, 5) as ev (ev.id)}
-            <li>
-              <div>
-                <strong>{formatAction(ev.action)}</strong>
-                {#if ev.reason}
-                  <p class="muted">{ev.reason}</p>
-                {/if}
-              </div>
-              <time datetime={ev.createdAt}>{formatTimestamp(ev.createdAt)}</time>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    </section>
+    <NotificationList {onNavigate} />
 
     {#if (home?.cases ?? []).length > 0}
       <section class="public-card" aria-labelledby="cases-heading">
