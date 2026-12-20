@@ -131,12 +131,9 @@ fn strip_png_metadata(bytes: &[u8]) -> Result<Vec<u8>, String> {
         if pos + 12 > bytes.len() {
             return Err("Truncated PNG chunk header.".to_string());
         }
-        let data_len = u32::from_be_bytes([
-            bytes[pos],
-            bytes[pos + 1],
-            bytes[pos + 2],
-            bytes[pos + 3],
-        ]) as usize;
+        let data_len =
+            u32::from_be_bytes([bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]])
+                as usize;
         let chunk_type = &bytes[pos + 4..pos + 8];
         let total_len = data_len
             .checked_add(12)
@@ -226,7 +223,7 @@ mod tests {
     #[test]
     fn strips_jpeg_app1_exif_while_preserving_header() {
         let mut jpeg = Vec::new();
-        jpeg.extend_from_slice(&[0xFF, 0xD8]); // SOI
+        jpeg.extend_from_slice(&[0xFF, 0xD8]);
         // APP0 (JFIF) - should be kept
         jpeg.extend_from_slice(&[0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00]);
         // APP1 (EXIF) - should be stripped

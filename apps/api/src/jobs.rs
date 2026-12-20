@@ -185,10 +185,7 @@ async fn execute_job(
                 .get("subject")
                 .and_then(Value::as_str)
                 .unwrap_or("JUNTO update");
-            let text = payload
-                .get("text")
-                .and_then(Value::as_str)
-                .unwrap_or("");
+            let text = payload.get("text").and_then(Value::as_str).unwrap_or("");
             notifier.send_email(to, subject, text).await
         }
         JOB_SEND_SMS => {
@@ -196,10 +193,7 @@ async fn execute_job(
                 .get("number")
                 .and_then(Value::as_str)
                 .ok_or_else(|| "missing sms 'number' field".to_string())?;
-            let message = payload
-                .get("message")
-                .and_then(Value::as_str)
-                .unwrap_or("");
+            let message = payload.get("message").and_then(Value::as_str).unwrap_or("");
             notifier.send_sms(number, message).await
         }
         "overdue_review_digest" | "profile_refresh_reminder" => {

@@ -270,7 +270,10 @@ fn sigv4_signature(
     region: &str,
     string_to_sign: &str,
 ) -> Result<String, ApiError> {
-    let k_date = hmac_sha256(format!("AWS4{secret_key}").as_bytes(), date_stamp.as_bytes())?;
+    let k_date = hmac_sha256(
+        format!("AWS4{secret_key}").as_bytes(),
+        date_stamp.as_bytes(),
+    )?;
     let k_region = hmac_sha256(&k_date, region.as_bytes())?;
     let k_service = hmac_sha256(&k_region, b"s3")?;
     let k_signing = hmac_sha256(&k_service, b"aws4_request")?;
