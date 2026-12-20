@@ -1,12 +1,15 @@
 pub mod auth;
 pub mod coordinator;
 pub mod council;
+pub mod exports;
 pub mod opportunities;
 pub mod overview;
 pub mod records;
 pub mod referrals;
+pub mod uploads;
 
 use axum::extract::{Path, Query, State};
+use axum::middleware;
 use axum::routing::get;
 use axum::{Json, Router};
 use serde::Deserialize;
@@ -33,7 +36,7 @@ use crate::routes::coordinator::{
 };
 use crate::routes::council::{
     ApproveRecordPayload, CouncilNotesPayload, CouncilQueueItem, CouncilRecordDetail,
-    CouncilRecordResponse, LinkedRecordHistory, PublicReviewPayload, ReasonPayload,
+    CouncilRecordResponse, JobSummaryDto, LinkedRecordHistory, PublicReviewPayload, ReasonPayload,
     ResolveCasePayload, ResolveDuplicatePayload,
 };
 use crate::routes::opportunities::{
@@ -53,11 +56,16 @@ use crate::routes::referrals::{
     RecordOutcomePayload, ReferralDto, ReferralReasonPayload, RespondReferralPayload,
     ReviewReferralPayload, VerifiedCandidateDto,
 };
+use crate::routes::uploads::{PresignedUrlDto, UploadDto};
+use crate::security::{security_headers_middleware, AuthRateLimiter};
+use crate::storage::ObjectStorage;
 
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
     pub cookie_secure: bool,
+    pub storage: ObjectStorage,
+    pub rate_limiter: AuthRateLimiter,
 }
 
 #[derive(OpenApi)]
@@ -98,6 +106,7 @@ pub struct AppState {
         council::review_public_content,
         council::resolve_duplicate,
         council::resolve_case,
+        council::list_jobs,
         opportunities::list_opportunities,
         opportunities::create_opportunity,
         opportunities::get_opportunity,
@@ -116,7 +125,12 @@ pub struct AppState {
         referrals::confirm_referral,
         referrals::record_outcome,
         overview::get_council_overview,
-        overview::list_notifications
+        overview::list_notifications,
+        uploads::upload_evidence,
+        uploads::get_upload_url,
+        uploads::download_upload,
+        exports::export_records_csv,
+        exports::export_referrals_csv
     ),
     components(schemas(
         HealthResponse,
@@ -180,6 +194,9 @@ pub struct AppState {
         CouncilOverviewResponse,
         NotificationItem,
         NotificationsResponse,
+        JobSummaryDto,
+        UploadDto,
+        PresignedUrlDto,
         crate::error::ErrorBody
     )),
     info(
@@ -216,6 +233,9 @@ pub fn router(state: AppState) -> Router {
         .merge(opportunities::router())
         .merge(referrals::router())
         .merge(overview::router())
+        .merge(uploads::router())
+        .merge(exports::router())
+        .layer(middleware::from_fn(security_headers_middleware))
         .with_state(state)
 }
 

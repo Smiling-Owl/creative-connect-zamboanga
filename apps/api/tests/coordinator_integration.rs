@@ -5,6 +5,8 @@ use axum::http::{header, Method, Request, StatusCode};
 use http_body_util::BodyExt;
 use junto_api::auth::{hash_password, SESSION_COOKIE_NAME};
 use junto_api::routes::{self, AppState};
+use junto_api::security::AuthRateLimiter;
+use junto_api::storage::ObjectStorage;
 use serde_json::{json, Value};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
@@ -131,6 +133,8 @@ async fn coordinator_idempotency_conflict_site_isolation_and_claim_token_flow() 
     let app = routes::router(AppState {
         pool: pool.clone(),
         cookie_secure: false,
+        storage: ObjectStorage::local_temp(),
+        rate_limiter: AuthRateLimiter::with_limit(1000),
     });
 
     let unique = Uuid::new_v4();

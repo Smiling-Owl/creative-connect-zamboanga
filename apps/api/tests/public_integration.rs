@@ -5,6 +5,8 @@ use axum::http::{Method, Request, StatusCode};
 use chrono::NaiveDate;
 use http_body_util::BodyExt;
 use junto_api::routes::{self, AppState};
+use junto_api::security::AuthRateLimiter;
+use junto_api::storage::ObjectStorage;
 use serde_json::{json, Value};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
@@ -185,6 +187,8 @@ async fn public_directory_enforces_visibility_and_privacy_allowlist() {
     let app = routes::router(AppState {
         pool,
         cookie_secure: false,
+        storage: ObjectStorage::local_temp(),
+        rate_limiter: AuthRateLimiter::with_limit(1000),
     });
 
     // Directory filtered by skill (case-insensitive) returns ONLY visible_id
@@ -308,6 +312,8 @@ async fn public_opportunities_hide_drafts_and_guidance_returns_eight_cards() {
     let app = routes::router(AppState {
         pool,
         cookie_secure: false,
+        storage: ObjectStorage::local_temp(),
+        rate_limiter: AuthRateLimiter::with_limit(1000),
     });
 
     // List omits draft

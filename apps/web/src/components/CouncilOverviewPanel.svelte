@@ -8,6 +8,37 @@
   let overview = $state<CouncilOverviewResponse | null>(null);
   let loading = $state(true);
   let errorMessage = $state<string | null>(null);
+  let exporting = $state<'records' | 'referrals' | null>(null);
+  let exportError = $state<string | null>(null);
+  let exportStatus = $state<string | null>(null);
+
+  async function handleExport(kind: 'records' | 'referrals') {
+    exporting = kind;
+    exportError = null;
+    exportStatus = null;
+    const path = kind === 'records' ? api.exportRecordsUrl : api.exportReferralsUrl;
+    const filename = kind === 'records' ? 'junto-records.csv' : 'junto-referrals.csv';
+    try {
+      const csv = await api.downloadCsv(path);
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      exportStatus = `Downloaded ${filename} (audit event recorded).`;
+    } catch (err) {
+      exportError =
+        err instanceof ApiClientError
+          ? err.message
+          : 'Could not download the CSV export right now.';
+    } finally {
+      exporting = null;
+    }
+  }
 
   async function loadOverview() {
     loading = true;
@@ -298,6 +329,41 @@
         </table>
       </div>
     </div>
+
+    <div class="public-card export-card">
+      <div>
+        <h3>Authorized CSV exports</h3>
+        <p class="muted">
+          Council-only export; every download is recorded in the audit log. Internal notes are excluded.
+        </p>
+      </div>
+      {#if exportStatus}
+        <Notice tone="success" title={exportStatus} />
+      {/if}
+      {#if exportError}
+        <Notice tone="danger" role="alert" title="Export failed">
+          <p>{exportError}</p>
+        </Notice>
+      {/if}
+      <div class="action-row">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          disabled={exporting !== null}
+          onclick={() => void handleExport('records')}
+        >
+          {exporting === 'records' ? 'Exporting records…' : 'Download records CSV'}
+        </button>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          disabled={exporting !== null}
+          onclick={() => void handleExport('referrals')}
+        >
+          {exporting === 'referrals' ? 'Exporting referrals…' : 'Download referrals CSV'}
+        </button>
+      </div>
+    </div>
   {/if}
 </section>
 
@@ -308,5 +374,11 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-3);
+  }
+
+  .export-card {
+    display: grid;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
   }
 </style>

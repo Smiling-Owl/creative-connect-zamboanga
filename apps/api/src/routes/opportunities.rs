@@ -12,6 +12,7 @@ use crate::auth::AuthenticatedSession;
 use crate::domain::audit::{append_audit_event, AuditEntityType, AuditEventInput};
 use crate::domain::policy::Role;
 use crate::error::ApiError;
+use crate::jobs::enqueue_user_email_notification;
 use crate::routes::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -659,6 +660,7 @@ pub async fn close_opportunity(
 struct ActiveReferralRow {
     id: Uuid,
     state: String,
+    owner_user_id: Option<Uuid>,
 }
 
 #[utoipa::path(
@@ -702,14 +704,15 @@ pub async fn cancel_opportunity(
 
     let active_referrals = sqlx::query_as::<_, ActiveReferralRow>(
         r#"
-        SELECT id, state
-        FROM referrals
-        WHERE opportunity_id = $1
-          AND state IN (
+        SELECT r.id, r.state, cr.user_id AS owner_user_id
+        FROM referrals r
+        INNER JOIN creative_records cr ON cr.id = r.creative_record_id
+        WHERE r.opportunity_id = $1
+          AND r.state IN (
               'interest', 'under_review', 'offered',
               'accepted', 'confirmed', 'awaiting_follow_up'
           )
-        FOR UPDATE
+        FOR UPDATE OF r
         "#,
     )
     .bind(id)
@@ -748,6 +751,14 @@ pub async fn cancel_opportunity(
                 to_state: Some("cancelled"),
                 reason: Some(reason),
             },
+        )
+        .await?;
+
+        enqueue_user_email_notification(
+            &mut tx,
+            referral.owner_user_id,
+            "JUNTO: An opportunity was cancelled",
+            "An opportunity linked to your referral was cancelled by the council. Sign in to JUNTO to read the reason.",
         )
         .await?;
     }

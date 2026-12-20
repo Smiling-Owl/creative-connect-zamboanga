@@ -13,6 +13,7 @@ use crate::domain::audit::{append_audit_event, AuditEntityType, AuditEventInput}
 use crate::domain::policy::Role;
 use crate::domain::records::{is_listed, public_content_fingerprint, EvidenceItem};
 use crate::error::ApiError;
+use crate::jobs::enqueue_user_email_notification;
 use crate::routes::records::{
     AuditEventDto, AuditEventRow, CaseDto, CaseRow, CreativeRecordDetail,
 };
@@ -58,6 +59,79 @@ pub fn router() -> Router<AppState> {
             post(resolve_duplicate),
         )
         .route("/api/v1/council/cases/{id}/resolve", post(resolve_case))
+        .route("/api/v1/council/jobs", get(list_jobs))
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct JobSummaryDto {
+    pub id: i64,
+    pub kind: String,
+    pub state: String,
+    pub attempts: i32,
+    pub max_attempts: i32,
+    pub run_after: DateTime<Utc>,
+    pub last_error: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub completed_at: Option<DateTime<Utc>>,
+}
+
+#[derive(sqlx::FromRow)]
+struct JobSummaryRow {
+    id: i64,
+    kind: String,
+    state: String,
+    attempts: i32,
+    max_attempts: i32,
+    run_after: DateTime<Utc>,
+    last_error: Option<String>,
+    created_at: DateTime<Utc>,
+    completed_at: Option<DateTime<Utc>>,
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/council/jobs",
+    responses(
+        (status = 200, description = "Recent background notification job statuses (no raw PII payload)", body = [JobSummaryDto]),
+        (status = 401, description = "Not authenticated", body = crate::error::ErrorBody),
+        (status = 403, description = "Council role required", body = crate::error::ErrorBody)
+    )
+)]
+pub async fn list_jobs(
+    State(state): State<AppState>,
+    session: AuthenticatedSession,
+) -> Result<Json<Vec<JobSummaryDto>>, ApiError> {
+    require_council(&session)?;
+
+    let rows = sqlx::query_as::<_, JobSummaryRow>(
+        r#"
+        SELECT id, kind, state, attempts, max_attempts,
+               run_after, last_error, created_at, completed_at
+        FROM jobs
+        ORDER BY id DESC
+        LIMIT 50
+        "#,
+    )
+    .fetch_all(&state.pool)
+    .await?;
+
+    let items = rows
+        .into_iter()
+        .map(|r| JobSummaryDto {
+            id: r.id,
+            kind: r.kind,
+            state: r.state,
+            attempts: r.attempts,
+            max_attempts: r.max_attempts,
+            run_after: r.run_after,
+            last_error: r.last_error,
+            created_at: r.created_at,
+            completed_at: r.completed_at,
+        })
+        .collect();
+
+    Ok(Json(items))
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
@@ -691,6 +765,14 @@ pub async fn approve_record(
     )
     .await?;
 
+    enqueue_user_email_notification(
+        &mut tx,
+        row.user_id,
+        "JUNTO: Your creative record has been verified",
+        "Your creative record passed council membership checks. Sign in to JUNTO to view your status and opportunities.",
+    )
+    .await?;
+
     tx.commit().await?;
     Ok(Json(updated.into_detail()))
 }
@@ -767,6 +849,14 @@ pub async fn request_changes(
             to_state: Some("changes_requested"),
             reason: Some(reason),
         },
+    )
+    .await?;
+
+    enqueue_user_email_notification(
+        &mut tx,
+        row.user_id,
+        "JUNTO: Changes requested on your application",
+        "The council requested updates to your creative application. Sign in to JUNTO to review the feedback and resubmit.",
     )
     .await?;
 
@@ -847,6 +937,14 @@ pub async fn decline_record(
             to_state: Some("declined"),
             reason: Some(reason),
         },
+    )
+    .await?;
+
+    enqueue_user_email_notification(
+        &mut tx,
+        row.user_id,
+        "JUNTO: Update on your creative application",
+        "Your application was not approved at this time. Sign in to JUNTO to read the reason or request a human review.",
     )
     .await?;
 

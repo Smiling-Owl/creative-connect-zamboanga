@@ -6,6 +6,8 @@ use chrono::{Duration, Utc};
 use http_body_util::BodyExt;
 use junto_api::auth::{hash_password, hash_token, SESSION_COOKIE_NAME};
 use junto_api::routes::{self, AppState};
+use junto_api::security::AuthRateLimiter;
+use junto_api::storage::ObjectStorage;
 use serde_json::{json, Value};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
@@ -50,6 +52,8 @@ async fn signup_login_me_sessions_revoke_and_logout_flow() {
     let app = routes::router(AppState {
         pool: pool.clone(),
         cookie_secure: false,
+        storage: ObjectStorage::local_temp(),
+        rate_limiter: AuthRateLimiter::with_limit(1000),
     });
 
     let unique = Uuid::new_v4();
@@ -357,6 +361,8 @@ async fn claim_account_links_assisted_record_and_rejects_reuse() {
     let app = routes::router(AppState {
         pool: pool.clone(),
         cookie_secure: false,
+        storage: ObjectStorage::local_temp(),
+        rate_limiter: AuthRateLimiter::with_limit(1000),
     });
 
     let claim_email = format!("claimed-{unique}@demo.invalid");

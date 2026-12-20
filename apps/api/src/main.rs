@@ -1,10 +1,17 @@
 #![forbid(unsafe_code)]
 
+use std::time::Duration;
+
 use axum::http::header::{HeaderName, AUTHORIZATION, CONTENT_TYPE};
 use axum::http::{HeaderValue, Method};
 use junto_api::config::Config;
+use junto_api::jobs::process_next_job;
+use junto_api::notifications::NotificationClient;
 use junto_api::routes::{self, AppState};
+use junto_api::security::AuthRateLimiter;
+use junto_api::storage::ObjectStorage;
 use sqlx::postgres::PgPoolOptions;
+use tokio::sync::watch;
 use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
 use tracing_subscriber::EnvFilter;
@@ -27,6 +34,37 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     sqlx::migrate!("./migrations").run(&pool).await?;
 
+    let storage = ObjectStorage::from_env();
+    let notifier = NotificationClient::from_env();
+
+    let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
+    let worker_pool = pool.clone();
+    let worker_handle = tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_secs(5));
+        loop {
+            tokio::select! {
+                _ = interval.tick() => {
+                    loop {
+                        match process_next_job(&worker_pool, &notifier).await {
+                            Ok(true) => continue,
+                            Ok(false) => break,
+                            Err(err) => {
+                                tracing::error!(error = %err, "background job poll failed");
+                                break;
+                            }
+                        }
+                    }
+                }
+                _ = shutdown_rx.changed() => {
+                    if *shutdown_rx.borrow() {
+                        tracing::info!("background job worker shutting down");
+                        break;
+                    }
+                }
+            }
+        }
+    });
+
     let cors = CorsLayer::new()
         .allow_origin(cfg.cors_origin.parse::<HeaderValue>()?)
         .allow_methods([Method::GET, Method::POST, Method::PATCH, Method::DELETE])
@@ -40,6 +78,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = routes::router(AppState {
         pool,
         cookie_secure: cfg.session_cookie_secure,
+        storage,
+        rate_limiter: AuthRateLimiter::from_env(),
     })
     .layer(cors)
     .layer(TraceLayer::new_for_http());
@@ -48,13 +88,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing::info!(addr = %cfg.bind_addr, "junto-api listening");
 
     axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
+        .with_graceful_shutdown(shutdown_signal(shutdown_tx))
         .await?;
 
+    let _ = worker_handle.await;
     Ok(())
 }
 
-async fn shutdown_signal() {
+async fn shutdown_signal(shutdown_tx: watch::Sender<bool>) {
     let _ = tokio::signal::ctrl_c().await;
     tracing::info!("shutdown signal received");
+    let _ = shutdown_tx.send(true);
 }

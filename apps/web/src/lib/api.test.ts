@@ -717,4 +717,111 @@ describe('api client', () => {
       expect.objectContaining({ credentials: 'include' }),
     );
   });
+
+  it('calls Milestone 2 evidence upload, presigned URL, and council jobs endpoints', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        json: async () => ({
+          id: 'up-1',
+          originalFilename: 'sample.png',
+          contentType: 'image/png',
+          sizeBytes: 128,
+          exifStripped: true,
+          approvedForPublic: false,
+          createdAt: '2026-12-21T00:00:00Z',
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ url: '/api/v1/uploads/up-1/download', expiresInSeconds: 300 }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => [
+          {
+            id: 1,
+            kind: 'send_email',
+            state: 'succeeded',
+            attempts: 1,
+            maxAttempts: 5,
+            runAfter: '2026-12-21T00:00:00Z',
+            lastError: null,
+            createdAt: '2026-12-21T00:00:00Z',
+            completedAt: '2026-12-21T00:00:01Z',
+          },
+        ],
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const file = new File([new Uint8Array([137, 80, 78, 71])], 'sample.png', {
+      type: 'image/png',
+    });
+    const uploaded = await api.uploadEvidence(file, {
+      creativeRecordId: 'rec-1',
+      approvedForPublic: false,
+    });
+    expect(uploaded.id).toBe('up-1');
+    expect(uploaded.exifStripped).toBe(true);
+    const [uploadUrl, uploadInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(uploadUrl).toBe('/api/v1/uploads');
+    expect(uploadInit.method).toBe('POST');
+    expect(uploadInit.body).toBeInstanceOf(FormData);
+    expect((uploadInit.headers as Record<string, string>)['Content-Type']).toBeUndefined();
+
+    const presigned = await api.getUploadUrl('up-1');
+    expect(presigned.expiresInSeconds).toBe(300);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/uploads/up-1/url',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+
+    const jobs = await api.councilJobs();
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].state).toBe('succeeded');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      '/api/v1/council/jobs',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+  });
+
+  it('downloads council CSV text on 200 and throws ApiClientError on 403', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: async () => 'council_reference,display_name\nCCZ-0001,Jun Reyes\n',
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        json: async () => ({
+          code: 'forbidden',
+          message: 'This action is not available for your role.',
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const csv = await api.downloadCsv(api.exportRecordsUrl);
+    expect(csv).toContain('CCZ-0001,Jun Reyes');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/council/export/records.csv',
+      expect.objectContaining({
+        credentials: 'include',
+        headers: { Accept: 'text/csv, application/json' },
+      }),
+    );
+
+    await expect(api.downloadCsv(api.exportReferralsUrl)).rejects.toMatchObject({
+      name: 'ApiClientError',
+      status: 403,
+      code: 'forbidden',
+    });
+  });
 });

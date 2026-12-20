@@ -419,6 +419,33 @@ export interface NotificationsResponse {
   items: NotificationItem[];
 }
 
+export interface UploadDto {
+  id: string;
+  originalFilename: string;
+  contentType: string;
+  sizeBytes: number;
+  exifStripped: boolean;
+  approvedForPublic: boolean;
+  createdAt: string;
+}
+
+export interface PresignedUrlDto {
+  url: string;
+  expiresInSeconds: number;
+}
+
+export interface JobSummaryDto {
+  id: number;
+  kind: string;
+  state: string;
+  attempts: number;
+  maxAttempts: number;
+  runAfter: string;
+  lastError: string | null;
+  createdAt: string;
+  completedAt: string | null;
+}
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -501,7 +528,7 @@ async function parseError(res: Response): Promise<ApiClientError> {
 
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (init?.body !== undefined) {
+  if (init?.body !== undefined && !(init.body instanceof FormData)) {
     headers['Content-Type'] = 'application/json';
   }
   const res = await fetch(path, {
@@ -862,4 +889,41 @@ export const api = {
   councilOverview: () => fetchJson<CouncilOverviewResponse>('/api/v1/council/overview'),
 
   notifications: () => fetchJson<NotificationsResponse>('/api/v1/notifications'),
+
+  uploadEvidence: (
+    file: File,
+    opts?: { creativeRecordId?: string; approvedForPublic?: boolean },
+  ) => {
+    const form = new FormData();
+    form.append('file', file);
+    if (opts?.creativeRecordId) {
+      form.append('creativeRecordId', opts.creativeRecordId);
+    }
+    if (opts?.approvedForPublic !== undefined) {
+      form.append('approvedForPublic', opts.approvedForPublic ? 'true' : 'false');
+    }
+    return fetchJson<UploadDto>('/api/v1/uploads', {
+      method: 'POST',
+      body: form,
+    });
+  },
+
+  getUploadUrl: (id: string) =>
+    fetchJson<PresignedUrlDto>(`/api/v1/uploads/${encodeURIComponent(id)}/url`),
+
+  councilJobs: () => fetchJson<JobSummaryDto[]>('/api/v1/council/jobs'),
+
+  exportRecordsUrl: '/api/v1/council/export/records.csv',
+  exportReferralsUrl: '/api/v1/council/export/referrals.csv',
+
+  downloadCsv: async (path: string): Promise<string> => {
+    const res = await fetch(path, {
+      credentials: 'include',
+      headers: { Accept: 'text/csv, application/json' },
+    });
+    if (!res.ok) {
+      throw await parseError(res);
+    }
+    return res.text();
+  },
 };

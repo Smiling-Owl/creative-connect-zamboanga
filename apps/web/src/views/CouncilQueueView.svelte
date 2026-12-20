@@ -3,6 +3,7 @@
   import { api, ApiClientError, type AppState, type CouncilQueueItem } from '../lib/api';
   import type { RoutePath } from '../lib/router.svelte';
   import Badge, { type BadgeTone } from '../components/Badge.svelte';
+  import CouncilJobsPanel from '../components/CouncilJobsPanel.svelte';
   import CouncilOverviewPanel from '../components/CouncilOverviewPanel.svelte';
   import Notice from '../components/Notice.svelte';
   import NotificationList from '../components/NotificationList.svelte';
@@ -206,6 +207,8 @@
       {/each}
     </ul>
   {/if}
+
+  <CouncilJobsPanel />
 
   <NotificationList {onNavigate} />
 </section>

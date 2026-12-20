@@ -17,5 +17,21 @@ services:
       timeout: 5s
       retries: 10
 
+  minio:
+    image: minio/minio:latest
+    container_name: junto-minio
+    profiles: ["storage"]
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: junto_minio
+      MINIO_ROOT_PASSWORD: junto_minio_dev_password
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - junto_minio_data:/data
+
 volumes:
   junto_pgdata:
+  junto_minio_data:
