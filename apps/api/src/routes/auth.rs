@@ -33,7 +33,10 @@ pub fn router() -> Router<AppState> {
         .route("/api/v1/auth/sessions", get(list_sessions))
         .route("/api/v1/auth/sessions/{id}", delete(revoke_session))
         .route("/api/v1/auth/claim", post(claim_account))
-        .route("/api/v1/auth/accept-staff-invite", post(accept_staff_invite))
+        .route(
+            "/api/v1/auth/accept-staff-invite",
+            post(accept_staff_invite),
+        )
         .route(
             "/api/v1/auth/password-reset/request",
             post(request_password_reset),

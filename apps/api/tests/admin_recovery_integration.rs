@@ -121,10 +121,7 @@ async fn staff_admin_invite_session_revocation_and_deactivation_flow() {
     }
 
     // 2. Council creates a new site -> 201
-    let site_code = format!("HUB-{unique}")
-        .chars()
-        .take(24)
-        .collect::<String>();
+    let site_code = format!("HUB-{unique}").chars().take(24).collect::<String>();
     let site_body = json!({
         "code": site_code,
         "name": "Demo Site C — Cultural Hall (fictional)",

@@ -414,11 +414,7 @@ pub async fn update_site(
     } else {
         "inactive"
     };
-    let to_state = if new_active {
-        "active"
-    } else {
-        "inactive"
-    };
+    let to_state = if new_active { "active" } else { "inactive" };
 
     append_audit_event(
         &mut tx,
@@ -726,11 +722,7 @@ pub async fn update_staff(
     } else {
         "inactive"
     };
-    let to_state = if new_active {
-        "active"
-    } else {
-        "inactive"
-    };
+    let to_state = if new_active { "active" } else { "inactive" };
 
     append_audit_event(
         &mut tx,
