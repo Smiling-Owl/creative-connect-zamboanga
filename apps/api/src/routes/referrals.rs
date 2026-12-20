@@ -13,6 +13,7 @@ use crate::domain::audit::{append_audit_event, AuditEntityType, AuditEventInput}
 use crate::domain::policy::{can, Action, Role, Target};
 use crate::domain::records::is_listed;
 use crate::error::ApiError;
+use crate::jobs::enqueue_user_email_notification;
 use crate::routes::opportunities::{
     count_used_places_tx, load_council_opportunity, CouncilOpportunityDto,
 };
@@ -832,14 +833,14 @@ pub async fn invite_creative(
     let mut tx = state.pool.begin().await?;
     lock_open_published_opportunity(&mut tx, opportunity_id, true).await?;
 
-    let record: Option<(String, Option<Uuid>)> = sqlx::query_as(
-        "SELECT app_state, duplicate_linked_to_id FROM creative_records WHERE id = $1",
+    let record: Option<(Option<Uuid>, String, Option<Uuid>)> = sqlx::query_as(
+        "SELECT user_id, app_state, duplicate_linked_to_id FROM creative_records WHERE id = $1",
     )
     .bind(req.creative_record_id)
     .fetch_optional(&mut *tx)
     .await?;
 
-    let Some((app_state, linked_to)) = record else {
+    let Some((owner_user_id, app_state, linked_to)) = record else {
         return Err(ApiError::NotFound);
     };
     if app_state != "verified" || linked_to.is_some() {
@@ -882,6 +883,14 @@ pub async fn invite_creative(
             to_state: Some("offered"),
             reason: None,
         },
+    )
+    .await?;
+
+    enqueue_user_email_notification(
+        &mut tx,
+        owner_user_id,
+        "JUNTO: You have a new opportunity invitation",
+        "The council invited you to an opportunity. Sign in to JUNTO to review details and respond.",
     )
     .await?;
 
@@ -1064,6 +1073,14 @@ pub async fn confirm_referral(
             to_state: Some("confirmed"),
             reason: None,
         },
+    )
+    .await?;
+
+    enqueue_user_email_notification(
+        &mut tx,
+        row.owner_user_id,
+        "JUNTO: Your opportunity place is confirmed",
+        "The council confirmed your place and added practical instructions. Sign in to JUNTO to review them.",
     )
     .await?;
 

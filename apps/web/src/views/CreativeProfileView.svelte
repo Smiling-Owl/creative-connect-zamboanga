@@ -54,6 +54,53 @@
   let withdrawalSuccess = $state<string | null>(null);
   let errorEl = $state<HTMLDivElement | null>(null);
 
+  let uploadingFile = $state(false);
+  let uploadApprovedForPublic = $state(false);
+  let uploadError = $state<string | null>(null);
+  let uploadStatus = $state<string | null>(null);
+
+  const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+  async function handleFileUpload(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    uploadError = null;
+    uploadStatus = null;
+
+    if (file.size > MAX_UPLOAD_BYTES) {
+      uploadError = 'File exceeds the 5 MB limit. Choose a smaller JPEG, PNG, WebP, or PDF file.';
+      input.value = '';
+      return;
+    }
+
+    uploadingFile = true;
+    try {
+      const uploaded = await api.uploadEvidence(file, {
+        creativeRecordId: record?.id,
+        approvedForPublic: uploadApprovedForPublic,
+      });
+      const newItem: EvidenceItem = {
+        id: uploaded.id,
+        kind: 'sample',
+        label: uploaded.originalFilename,
+        summary: `Uploaded sample (${uploaded.contentType}${uploaded.exifStripped ? ', EXIF stripped' : ''})`,
+        approvedForPublic: uploaded.approvedForPublic,
+      };
+      evidenceItems = [...evidenceItems, newItem];
+      uploadStatus = `Uploaded "${uploaded.originalFilename}"${uploaded.exifStripped ? ' (EXIF metadata stripped)' : ''}. Save profile changes to attach it.`;
+    } catch (err) {
+      uploadError =
+        err instanceof ApiClientError
+          ? err.message
+          : 'Could not upload the file right now. Text descriptions still work without a file.';
+    } finally {
+      uploadingFile = false;
+      input.value = '';
+    }
+  }
+
   const subsectors = $derived(
     taxonomy.find((entry) => entry.domain === domain)?.subsectors ?? [],
   );
@@ -388,6 +435,41 @@
         </label>
       {/if}
 
+      <div class="upload-box">
+        <label class="field-inline" for="c02-file-upload">
+          <span>Upload optional work sample file (JPEG, PNG, WebP, or PDF)</span>
+          <span id="c02-file-upload-hint" class="field-hint">
+            Optional — max 5 MB; JPEG/PNG/WebP EXIF metadata is stripped automatically; text descriptions remain valid
+            with no file required.
+          </span>
+          <input
+            id="c02-file-upload"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,application/pdf"
+            disabled={uploadingFile}
+            aria-describedby="c02-file-upload-hint"
+            onchange={(e) => void handleFileUpload(e)}
+          />
+        </label>
+        <label class="check-field" for="c02-upload-public">
+          <input
+            id="c02-upload-public"
+            type="checkbox"
+            bind:checked={uploadApprovedForPublic}
+          />
+          <span>Allow uploaded file on my public directory profile</span>
+        </label>
+        {#if uploadingFile}
+          <p class="muted" role="status" aria-live="polite">Uploading and stripping image metadata…</p>
+        {/if}
+        {#if uploadStatus}
+          <p class="upload-status" role="status" aria-live="polite">{uploadStatus}</p>
+        {/if}
+        {#if uploadError}
+          <p class="field-error" role="alert">{uploadError}</p>
+        {/if}
+      </div>
+
       {#each evidenceItems as item, idx (item.id)}
         <fieldset class="evidence-group">
           <div class="vis-head">
@@ -482,5 +564,28 @@
     gap: var(--space-3);
     padding-top: var(--space-3);
     border-top: 1px solid var(--color-divider);
+  }
+
+  .upload-box {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border: 1px solid var(--color-divider);
+    border-radius: var(--radius);
+    background: var(--color-surface-muted);
+  }
+
+  .upload-status {
+    color: var(--tone-success-ink);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    margin: 0;
+  }
+
+  .field-error {
+    color: var(--tone-danger-ink);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    margin: 0;
   }
 </style>

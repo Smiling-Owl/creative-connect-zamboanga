@@ -63,6 +63,33 @@ impl FromRequestParts<AppState> for AuthenticatedSession {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct OptionalSession(pub Option<AuthenticatedSession>);
+
+impl FromRequestParts<AppState> for OptionalSession {
+    type Rejection = std::convert::Infallible;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        let Ok(jar) = CookieJar::from_request_parts(parts, state).await else {
+            return Ok(Self(None));
+        };
+        let Some(raw_token) = jar
+            .get(SESSION_COOKIE_NAME)
+            .map(Cookie::value)
+            .filter(|v| !v.is_empty())
+        else {
+            return Ok(Self(None));
+        };
+        match load_active_session(&state.pool, raw_token).await {
+            Ok(session) => Ok(Self(session)),
+            Err(_) => Ok(Self(None)),
+        }
+    }
+}
+
 #[derive(sqlx::FromRow)]
 struct SessionUserRow {
     session_id: Uuid,

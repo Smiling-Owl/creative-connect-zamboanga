@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import type { DomainTaxonomyEntry } from '../lib/api';
+  import { api, ApiClientError, type DomainTaxonomyEntry, type EvidenceItem } from '../lib/api';
   import { auth } from '../lib/auth.svelte';
   import {
     intakeDraft,
@@ -19,6 +19,62 @@
 
   let fieldErrors = $state<IntakeFieldError[]>([]);
   let errorSummaryEl = $state<HTMLDivElement | null>(null);
+  let uploadingFile = $state(false);
+  let uploadApprovedForPublic = $state(false);
+  let uploadError = $state<string | null>(null);
+  let uploadStatus = $state<string | null>(null);
+
+  const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+  async function handleFileUpload(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    uploadError = null;
+    uploadStatus = null;
+
+    if (file.size > MAX_UPLOAD_BYTES) {
+      uploadError = 'File exceeds the 5 MB limit. Choose a smaller JPEG, PNG, WebP, or PDF file.';
+      input.value = '';
+      return;
+    }
+
+    uploadingFile = true;
+    try {
+      const uploaded = await api.uploadEvidence(file, {
+        creativeRecordId: intakeDraft.data.editingRecordId ?? undefined,
+        approvedForPublic: uploadApprovedForPublic,
+      });
+      const newItem: EvidenceItem = {
+        id: uploaded.id,
+        kind: 'sample',
+        label: uploaded.originalFilename,
+        summary: `Uploaded sample (${uploaded.contentType}${uploaded.exifStripped ? ', EXIF stripped' : ''})`,
+        approvedForPublic: uploaded.approvedForPublic,
+      };
+      const first = intakeDraft.data.evidenceItems[0];
+      if (
+        intakeDraft.data.evidenceItems.length === 1 &&
+        first &&
+        !first.label.trim() &&
+        !first.summary.trim()
+      ) {
+        intakeDraft.data.evidenceItems = [newItem];
+      } else {
+        intakeDraft.data.evidenceItems = [...intakeDraft.data.evidenceItems, newItem];
+      }
+      uploadStatus = `Uploaded "${uploaded.originalFilename}"${uploaded.exifStripped ? ' (EXIF metadata stripped)' : ''}.`;
+    } catch (err) {
+      uploadError =
+        err instanceof ApiClientError
+          ? err.message
+          : 'Could not upload the file right now. Text descriptions still work without a file.';
+    } finally {
+      uploadingFile = false;
+      input.value = '';
+    }
+  }
 
   const steps: { num: IntakeStep; label: string }[] = [
     { num: 1, label: '1. Identity & follow-up' },
@@ -339,6 +395,41 @@
         a plain description of a sample or a coordinator's assisted note works just as well.
       </p>
 
+      <div class="upload-box">
+        <label class="field-inline" for="intake-file-upload">
+          <span>Upload optional work sample file (JPEG, PNG, WebP, or PDF)</span>
+          <span id="intake-file-upload-hint" class="field-hint">
+            Optional — max 5 MB; JPEG/PNG/WebP EXIF metadata is stripped automatically; text descriptions remain valid
+            with no file required.
+          </span>
+          <input
+            id="intake-file-upload"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,application/pdf"
+            disabled={uploadingFile}
+            aria-describedby="intake-file-upload-hint"
+            onchange={(e) => void handleFileUpload(e)}
+          />
+        </label>
+        <label class="check-field" for="intake-upload-public">
+          <input
+            id="intake-upload-public"
+            type="checkbox"
+            bind:checked={uploadApprovedForPublic}
+          />
+          <span>Allow uploaded file on my public directory profile if I opt in</span>
+        </label>
+        {#if uploadingFile}
+          <p class="muted" role="status" aria-live="polite">Uploading and stripping image metadata…</p>
+        {/if}
+        {#if uploadStatus}
+          <p class="upload-status" role="status" aria-live="polite">{uploadStatus}</p>
+        {/if}
+        {#if uploadError}
+          <p class="field-error" role="alert">{uploadError}</p>
+        {/if}
+      </div>
+
       {#each intakeDraft.data.evidenceItems as item, idx (item.id)}
         <fieldset class="evidence-group">
           <div class="evidence-group-head">
@@ -467,5 +558,21 @@
   .intake-nav-row {
     border-top: 1px solid var(--color-divider);
     padding-top: var(--space-4);
+  }
+
+  .upload-box {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border: 1px solid var(--color-divider);
+    border-radius: var(--radius);
+    background: var(--color-surface-muted);
+  }
+
+  .upload-status {
+    color: var(--tone-success-ink);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    margin: 0;
   }
 </style>

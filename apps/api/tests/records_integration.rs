@@ -6,6 +6,7 @@ use http_body_util::BodyExt;
 use junto_api::auth::SESSION_COOKIE_NAME;
 use junto_api::domain::records::{public_content_fingerprint, EvidenceItem};
 use junto_api::routes::{self, AppState};
+use junto_api::storage::ObjectStorage;
 use serde_json::{json, Value};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
@@ -100,6 +101,7 @@ async fn intake_duplicate_detection_correction_and_visibility_flow() {
     let app = routes::router(AppState {
         pool: pool.clone(),
         cookie_secure: false,
+        storage: ObjectStorage::local_temp(),
     });
 
     let unique = Uuid::new_v4();
@@ -324,6 +326,7 @@ async fn human_review_and_withdrawal_cases_enforce_invariants() {
     let app = routes::router(AppState {
         pool: pool.clone(),
         cookie_secure: false,
+        storage: ObjectStorage::local_temp(),
     });
 
     let unique = Uuid::new_v4();
