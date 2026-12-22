@@ -3,11 +3,14 @@ use std::env;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use axum::extract::Request;
+use axum::extract::{Request, State};
 use axum::http::header::{self, HeaderName};
-use axum::http::{HeaderMap, HeaderValue};
+use axum::http::{HeaderMap, HeaderValue, Method};
 use axum::middleware::Next;
 use axum::response::Response;
+
+use crate::error::ApiError;
+use crate::routes::AppState;
 
 const DEFAULT_AUTH_RATE_LIMIT_PER_MIN: usize = 30;
 const WINDOW: Duration = Duration::from_secs(60);
@@ -34,6 +37,31 @@ pub async fn security_headers_middleware(req: Request, next: Next) -> Response {
         HeaderValue::from_static("default-src 'self'; object-src 'none'; frame-ancestors 'none'"),
     );
     res
+}
+
+/// Rejects mutating requests carrying a cross-origin `Origin` header.
+pub async fn origin_csrf_middleware(
+    State(state): State<AppState>,
+    req: Request,
+    next: Next,
+) -> Result<Response, ApiError> {
+    if matches!(
+        req.method(),
+        &Method::POST | &Method::PATCH | &Method::PUT | &Method::DELETE
+    ) {
+        if let Some(origin) = req.headers().get(header::ORIGIN) {
+            let allowed = origin
+                .to_str()
+                .map(|value| value == state.allowed_origin)
+                .unwrap_or(false);
+            if !allowed {
+                return Err(ApiError::Forbidden(
+                    "Cross-origin request rejected.".to_string(),
+                ));
+            }
+        }
+    }
+    Ok(next.run(req).await)
 }
 
 /// Sliding-window per-client rate limiter for authentication endpoints.

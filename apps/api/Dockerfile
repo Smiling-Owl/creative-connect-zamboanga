@@ -7,7 +7,7 @@ COPY Cargo.toml Cargo.lock* ./
 COPY migrations ./migrations
 COPY src ./src
 
-RUN cargo build --release --bin junto-api --bin seed
+RUN cargo build --release --bin junto-api --bin seed --bin bootstrap_admin
 
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update \
@@ -18,6 +18,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=builder /app/target/release/junto-api /usr/local/bin/junto-api
 COPY --from=builder /app/target/release/seed /usr/local/bin/junto-seed
+COPY --from=builder /app/target/release/bootstrap_admin /usr/local/bin/bootstrap_admin
 COPY --from=builder /app/migrations ./migrations
 
 RUN mkdir -p /var/lib/junto/uploads && chown -R junto:junto /app /var/lib/junto

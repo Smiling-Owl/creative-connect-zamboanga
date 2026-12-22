@@ -43,6 +43,13 @@
   let inviteSiteId = $state('');
   let latestInvite = $state<StaffInviteResponse | null>(null);
 
+  // Council inquiry contact route settings
+  let inquiryRoute = $state('');
+  let inquiryRouteUpdatedAt = $state<string | null>(null);
+  let settingsBusy = $state(false);
+  let settingsError = $state<string | null>(null);
+  let settingsSuccess = $state<string | null>(null);
+
   const activeSites = $derived(sites.filter((s) => s.isActive));
 
   function formatTimestamp(iso: string): string {
@@ -58,9 +65,15 @@
     loading = true;
     loadError = null;
     try {
-      const [siteList, staffList] = await Promise.all([api.councilSites(), api.councilStaff()]);
+      const [siteList, staffList, settings] = await Promise.all([
+        api.councilSites(),
+        api.councilStaff(),
+        api.councilSettings(),
+      ]);
       sites = siteList;
       staffData = staffList;
+      inquiryRoute = settings.councilInquiryRoute;
+      inquiryRouteUpdatedAt = settings.updatedAt;
       if (!inviteSiteId && siteList.length > 0) {
         const firstActive = siteList.find((s) => s.isActive);
         if (firstActive) inviteSiteId = firstActive.id;
@@ -190,6 +203,38 @@
     }
   }
 
+  async function handleSaveSettings(event: SubmitEvent) {
+    event.preventDefault();
+    settingsError = null;
+    settingsSuccess = null;
+
+    const trimmed = inquiryRoute.trim();
+    if (!trimmed) {
+      settingsError = 'Enter the official council inquiry contact route.';
+      return;
+    }
+    if (trimmed.length > 300) {
+      settingsError = 'Keep the council inquiry contact route at 300 characters or fewer.';
+      return;
+    }
+
+    settingsBusy = true;
+    try {
+      const updated = await api.updateCouncilSettings(trimmed);
+      inquiryRoute = updated.councilInquiryRoute;
+      inquiryRouteUpdatedAt = updated.updatedAt;
+      settingsSuccess =
+        'Updated official council inquiry contact route for all public directory profiles.';
+    } catch (err) {
+      settingsError =
+        err instanceof ApiClientError
+          ? err.message
+          : 'Unable to update council inquiry contact route right now.';
+    } finally {
+      settingsBusy = false;
+    }
+  }
+
   onMount(() => {
     void loadAll();
   });
@@ -229,6 +274,50 @@
       <LoadingSkeleton lines={4} label="Loading sites and staff roster…" />
     </div>
   {:else}
+    <form class="public-card admin-section" novalidate onsubmit={handleSaveSettings}>
+      <div>
+        <h2>Official council inquiry contact route</h2>
+        <p class="muted">
+          This text is shown on every public directory profile (P03) so studios, partners, and organizers know how to
+          contact the council without exposing creatives' private contact details.
+        </p>
+      </div>
+
+      {#if settingsSuccess}
+        <Notice tone="success" title={settingsSuccess} />
+      {/if}
+      {#if settingsError}
+        <Notice tone="danger" role="alert" title="Could not save contact route">
+          <p>{settingsError}</p>
+        </Notice>
+      {/if}
+
+      <label class="field-inline" for="council-inquiry-route">
+        <span>Public inquiry contact route</span>
+        <span id="council-inquiry-route-hint" class="field-hint">
+          Maximum 300 characters. Example: email desk, barangay office hours, or official council phone line.
+        </span>
+        <input
+          id="council-inquiry-route"
+          type="text"
+          maxlength="300"
+          required
+          bind:value={inquiryRoute}
+          aria-describedby="council-inquiry-route-hint"
+        />
+      </label>
+
+      {#if inquiryRouteUpdatedAt}
+        <p class="muted">Last updated: {formatTimestamp(inquiryRouteUpdatedAt)}</p>
+      {/if}
+
+      <div class="action-row">
+        <button type="submit" class="btn btn-primary" disabled={settingsBusy}>
+          {settingsBusy ? 'Saving…' : 'Save contact route'}
+        </button>
+      </div>
+    </form>
+
     <section class="public-card admin-section" aria-labelledby="sites-heading">
       <h2 id="sites-heading">Community hub sites ({sites.length})</h2>
       {#if sites.length === 0}

@@ -1052,4 +1052,49 @@ describe('api client', () => {
       }),
     );
   });
+
+  it('calls Milestone 4 councilSettings and updateCouncilSettings endpoints', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          councilInquiryRoute: 'Council-mediated inquiry (pending official ZCCC contact route)',
+          updatedAt: null,
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          councilInquiryRoute: 'Visit City Hall Creative Desk or email desk@demo.invalid',
+          updatedAt: '2026-12-22T17:32:00Z',
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const current = await api.councilSettings();
+    expect(current.updatedAt).toBeNull();
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/council/settings',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+
+    const updated = await api.updateCouncilSettings(
+      'Visit City Hall Creative Desk or email desk@demo.invalid',
+    );
+    expect(updated.councilInquiryRoute).toBe(
+      'Visit City Hall Creative Desk or email desk@demo.invalid',
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/council/settings',
+      expect.objectContaining({
+        method: 'PATCH',
+        body: JSON.stringify({
+          councilInquiryRoute: 'Visit City Hall Creative Desk or email desk@demo.invalid',
+        }),
+      }),
+    );
+  });
 });

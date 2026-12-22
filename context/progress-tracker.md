@@ -2,6 +2,13 @@
 
 Last updated: 2026-12-22.
 
+## Milestone 4: Pre-Launch Prep (`bootstrap_admin`, Configurable Inquiry Route, `Origin` CSRF Guard, & CI Security Audits) — 2026-12-22 (`feature/milestone-4-prelaunch`)
+
+- **Configurable Council Inquiry Contact Route**: Added migration `0006_service_settings.sql` (`service_settings` table seeded with `council_inquiry_route`), `Role::Council` endpoints `GET /api/v1/council/settings` and `PATCH /api/v1/council/settings` (`apps/api/src/routes/admin.rs`, audited via `service_settings_updated`, registered in `ApiDoc`), and updated `GET /api/v1/public/directory` and `/public/directory/{id}` to read the live `service_settings` value (with `COUNCIL_INQUIRY_ROUTE` env fallback).
+- **Production `bootstrap_admin` CLI**: Added `apps/api/src/bin/bootstrap_admin.rs` (`#![forbid(unsafe_code)]`, idempotent creation of `role = 'council'` admin + optional initial site, logs `admin_bootstrapped`, never inserts demo data) and packaged `/usr/local/bin/bootstrap_admin` into `apps/api/Dockerfile`.
+- **`Origin` CSRF Guard & Integration Tests**: Added `allowed_origin` to `AppState` and `origin_csrf_middleware` (`apps/api/src/security.rs`, layered in `routes/mod.rs`) rejecting cross-origin `POST`/`PATCH`/`PUT`/`DELETE` requests with `403`, verified by `apps/api/tests/prelaunch_integration.rs`.
+- **CI Security Audits & Docs**: Added `cargo audit` (with `cargo generate-lockfile`) to the `api` job and `npm audit --omit=dev --audit-level=high` to the `web` job in `.github/workflows/check.yml`, and updated `deploy/.env.prod.example`, `README.md`, and `context/progress-tracker.md`.
+
 ## Milestone 3B: Dead-Letter Job Retry, Observability, Deployment Templates, & API Docker CI — 2026-12-22 (`feature/milestone-3b`)
 
 - **Dead-Letter Job Retry**: Added `POST /api/v1/council/jobs/{id}/retry` (`Role::Council`, locks `jobs` row `FOR UPDATE`, rejects non-`dead_letter` with `409`, resets to `queued` with `attempts = 0`, logs `job_retried` in `audit_events`) and wired the **Retry job** action into `CouncilJobsPanel.svelte` on `M01`.

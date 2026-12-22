@@ -570,6 +570,11 @@ export interface GuidancePayload {
   isPublished?: boolean;
 }
 
+export interface ServiceSettingsDto {
+  councilInquiryRoute: string;
+  updatedAt: string | null;
+}
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -1155,5 +1160,13 @@ export const api = {
   retryCouncilJob: (id: number) =>
     fetchJson<JobSummaryDto>(`/api/v1/council/jobs/${encodeURIComponent(String(id))}/retry`, {
       method: 'POST',
+    }),
+
+  councilSettings: () => fetchJson<ServiceSettingsDto>('/api/v1/council/settings'),
+
+  updateCouncilSettings: (councilInquiryRoute: string) =>
+    fetchJson<ServiceSettingsDto>('/api/v1/council/settings', {
+      method: 'PATCH',
+      body: JSON.stringify({ councilInquiryRoute }),
     }),
 };

@@ -20,6 +20,8 @@ use crate::jobs::{enqueue_job, JOB_SEND_EMAIL};
 use crate::routes::AppState;
 
 const STAFF_INVITE_TTL_DAYS: i64 = 7;
+pub const DEFAULT_COUNCIL_INQUIRY_ROUTE: &str =
+    "Council-mediated inquiry (pending official ZCCC contact route)";
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -31,6 +33,10 @@ pub fn router() -> Router<AppState> {
         .route(
             "/api/v1/council/staff/{id}/revoke-sessions",
             post(revoke_staff_sessions),
+        )
+        .route(
+            "/api/v1/council/settings",
+            get(get_service_settings).patch(update_service_settings),
         )
 }
 
@@ -832,4 +838,151 @@ pub async fn revoke_staff_sessions(
 
     tx.commit().await?;
     Ok(Json(RevokeSessionsResponse { revoked_count }))
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ServiceSettingsDto {
+    pub council_inquiry_route: String,
+    pub updated_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateServiceSettingsPayload {
+    pub council_inquiry_route: String,
+}
+
+#[derive(sqlx::FromRow)]
+struct ServiceSettingRow {
+    value: String,
+    updated_at: DateTime<Utc>,
+}
+
+fn fallback_council_inquiry_route() -> String {
+    std::env::var("COUNCIL_INQUIRY_ROUTE")
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| DEFAULT_COUNCIL_INQUIRY_ROUTE.to_string())
+}
+
+pub async fn resolve_council_inquiry_route(pool: &sqlx::PgPool) -> Result<String, ApiError> {
+    let row = sqlx::query_scalar::<_, String>(
+        "SELECT value FROM service_settings WHERE key = 'council_inquiry_route'",
+    )
+    .fetch_optional(pool)
+    .await?;
+
+    Ok(row
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(fallback_council_inquiry_route))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/council/settings",
+    responses(
+        (status = 200, description = "Current council service settings", body = ServiceSettingsDto),
+        (status = 401, description = "Not authenticated", body = crate::error::ErrorBody),
+        (status = 403, description = "Council role required", body = crate::error::ErrorBody)
+    )
+)]
+pub async fn get_service_settings(
+    State(state): State<AppState>,
+    session: AuthenticatedSession,
+) -> Result<Json<ServiceSettingsDto>, ApiError> {
+    require_council(&session)?;
+
+    let row = sqlx::query_as::<_, ServiceSettingRow>(
+        "SELECT value, updated_at FROM service_settings WHERE key = 'council_inquiry_route'",
+    )
+    .fetch_optional(&state.pool)
+    .await?;
+
+    let dto = match row {
+        Some(r) => ServiceSettingsDto {
+            council_inquiry_route: r.value,
+            updated_at: Some(r.updated_at),
+        },
+        None => ServiceSettingsDto {
+            council_inquiry_route: fallback_council_inquiry_route(),
+            updated_at: None,
+        },
+    };
+
+    Ok(Json(dto))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/api/v1/council/settings",
+    request_body = UpdateServiceSettingsPayload,
+    responses(
+        (status = 200, description = "Updated council service settings", body = ServiceSettingsDto),
+        (status = 400, description = "Invalid inquiry route", body = crate::error::ErrorBody),
+        (status = 401, description = "Not authenticated", body = crate::error::ErrorBody),
+        (status = 403, description = "Council role required", body = crate::error::ErrorBody)
+    )
+)]
+pub async fn update_service_settings(
+    State(state): State<AppState>,
+    session: AuthenticatedSession,
+    Json(payload): Json<UpdateServiceSettingsPayload>,
+) -> Result<Json<ServiceSettingsDto>, ApiError> {
+    require_council(&session)?;
+
+    let trimmed = payload.council_inquiry_route.trim();
+    if trimmed.is_empty() || trimmed.chars().count() > 300 {
+        return Err(ApiError::BadRequest(
+            "Council inquiry route must be between 1 and 300 characters.".to_string(),
+        ));
+    }
+
+    let mut tx = state.pool.begin().await?;
+    let previous = sqlx::query_scalar::<_, String>(
+        "SELECT value FROM service_settings WHERE key = 'council_inquiry_route'",
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    let row = sqlx::query_as::<_, ServiceSettingRow>(
+        r#"
+        INSERT INTO service_settings (key, value, updated_by_user_id, updated_at)
+        VALUES ('council_inquiry_route', $1, $2, now())
+        ON CONFLICT (key) DO UPDATE
+        SET value = EXCLUDED.value,
+            updated_by_user_id = EXCLUDED.updated_by_user_id,
+            updated_at = now()
+        RETURNING value, updated_at
+        "#,
+    )
+    .bind(trimmed)
+    .bind(session.user.id)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    append_audit_event(
+        &mut tx,
+        AuditEventInput {
+            actor_id: Some(session.user.id),
+            actor_role: session.user.role.as_str(),
+            via_coordinator_id: None,
+            entity_type: AuditEntityType::Account,
+            entity_id: session.user.id,
+            action: "service_settings_updated",
+            from_state: previous.as_deref(),
+            to_state: Some(trimmed),
+            reason: Some("council_inquiry_route"),
+        },
+    )
+    .await?;
+
+    tx.commit().await?;
+
+    Ok(Json(ServiceSettingsDto {
+        council_inquiry_route: row.value,
+        updated_at: Some(row.updated_at),
+    }))
 }

@@ -101,6 +101,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = routes::router(AppState {
         pool,
         cookie_secure: cfg.session_cookie_secure,
+        allowed_origin: cfg.cors_origin,
         storage,
         rate_limiter: AuthRateLimiter::from_env(),
         metrics: MetricsRegistry::new_arc(),

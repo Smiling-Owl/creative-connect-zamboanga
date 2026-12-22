@@ -36,8 +36,9 @@ use crate::error::ApiError;
 use crate::metrics::{get_metrics, metrics_middleware, MetricsRegistry};
 use crate::observability::ErrorReporter;
 use crate::routes::admin::{
-    CreateSitePayload, InviteStaffPayload, PendingStaffInviteDto, RevokeSessionsResponse, SiteDto,
-    StaffInviteResponse, StaffListResponse, StaffMemberDto, UpdateSitePayload, UpdateStaffPayload,
+    resolve_council_inquiry_route, CreateSitePayload, InviteStaffPayload, PendingStaffInviteDto,
+    RevokeSessionsResponse, ServiceSettingsDto, SiteDto, StaffInviteResponse, StaffListResponse,
+    StaffMemberDto, UpdateServiceSettingsPayload, UpdateSitePayload, UpdateStaffPayload,
 };
 use crate::routes::auth::{
     AcceptStaffInviteRequest, ClaimRequest, LoginRequest, MessageResponse,
@@ -73,13 +74,14 @@ use crate::routes::referrals::{
 use crate::routes::uploads::{
     PresignedUrlDto, TakedownUploadPayload, TakedownUploadResponse, UploadDto,
 };
-use crate::security::{security_headers_middleware, AuthRateLimiter};
+use crate::security::{origin_csrf_middleware, security_headers_middleware, AuthRateLimiter};
 use crate::storage::ObjectStorage;
 
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
     pub cookie_secure: bool,
+    pub allowed_origin: String,
     pub storage: ObjectStorage,
     pub rate_limiter: AuthRateLimiter,
     pub metrics: Arc<MetricsRegistry>,
@@ -92,6 +94,7 @@ impl AppState {
         Self {
             pool,
             cookie_secure: false,
+            allowed_origin: "http://localhost:5173".to_string(),
             storage: ObjectStorage::local_temp(),
             rate_limiter: AuthRateLimiter::with_limit(1000),
             metrics: MetricsRegistry::new_arc(),
@@ -179,6 +182,8 @@ impl AppState {
         admin::invite_staff,
         admin::update_staff,
         admin::revoke_staff_sessions,
+        admin::get_service_settings,
+        admin::update_service_settings,
         guidance::list_council_guidance,
         guidance::create_guidance,
         guidance::update_guidance,
@@ -270,6 +275,8 @@ impl AppState {
         UpdateSitePayload,
         InviteStaffPayload,
         UpdateStaffPayload,
+        ServiceSettingsDto,
+        UpdateServiceSettingsPayload,
         crate::error::ErrorBody
     )),
     info(
@@ -311,6 +318,10 @@ pub fn router(state: AppState) -> Router {
         .merge(exports::router())
         .merge(admin::router())
         .merge(guidance::router())
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            origin_csrf_middleware,
+        ))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             metrics_middleware,
@@ -375,7 +386,7 @@ struct DirectoryRow {
 }
 
 impl DirectoryRow {
-    fn into_public_profile(self) -> PublicCreativeProfile {
+    fn into_public_profile(self, council_inquiry_route: String) -> PublicCreativeProfile {
         let skills: Vec<String> = serde_json::from_value(self.skills).unwrap_or_default();
         let raw_evidence: Vec<Value> =
             serde_json::from_value(self.evidence_items).unwrap_or_default();
@@ -395,8 +406,7 @@ impl DirectoryRow {
             general_location: self.general_location,
             evidence,
             updated_at: self.updated_at,
-            council_inquiry_route: "Council-mediated inquiry (pending official ZCCC contact route)"
-                .to_string(),
+            council_inquiry_route,
         }
     }
 }
@@ -453,9 +463,10 @@ async fn list_public_directory(
     .fetch_all(&state.pool)
     .await?;
 
+    let council_inquiry_route = resolve_council_inquiry_route(&state.pool).await?;
     let profiles = rows
         .into_iter()
-        .map(DirectoryRow::into_public_profile)
+        .map(|row| row.into_public_profile(council_inquiry_route.clone()))
         .collect();
 
     Ok(Json(profiles))
@@ -492,7 +503,8 @@ async fn get_public_directory_profile(
     .await?
     .ok_or(ApiError::NotFound)?;
 
-    Ok(Json(row.into_public_profile()))
+    let council_inquiry_route = resolve_council_inquiry_route(&state.pool).await?;
+    Ok(Json(row.into_public_profile(council_inquiry_route)))
 }
 
 #[derive(sqlx::FromRow)]
