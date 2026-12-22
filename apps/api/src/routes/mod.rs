@@ -10,6 +10,8 @@ pub mod records;
 pub mod referrals;
 pub mod uploads;
 
+use std::sync::Arc;
+
 use axum::extract::{Path, Query, State};
 use axum::middleware;
 use axum::routing::get;
@@ -31,6 +33,8 @@ use crate::domain::types::{
     HealthResponse, PublicCreativeProfile, PublicEvidenceItem, PublicOpportunity,
 };
 use crate::error::ApiError;
+use crate::metrics::{get_metrics, metrics_middleware, MetricsRegistry};
+use crate::observability::ErrorReporter;
 use crate::routes::admin::{
     CreateSitePayload, InviteStaffPayload, PendingStaffInviteDto, RevokeSessionsResponse, SiteDto,
     StaffInviteResponse, StaffListResponse, StaffMemberDto, UpdateSitePayload, UpdateStaffPayload,
@@ -78,6 +82,23 @@ pub struct AppState {
     pub cookie_secure: bool,
     pub storage: ObjectStorage,
     pub rate_limiter: AuthRateLimiter,
+    pub metrics: Arc<MetricsRegistry>,
+    pub metrics_bearer_token: Option<String>,
+    pub error_reporter: ErrorReporter,
+}
+
+impl AppState {
+    pub fn new_for_test(pool: PgPool) -> Self {
+        Self {
+            pool,
+            cookie_secure: false,
+            storage: ObjectStorage::local_temp(),
+            rate_limiter: AuthRateLimiter::with_limit(1000),
+            metrics: MetricsRegistry::new_arc(),
+            metrics_bearer_token: None,
+            error_reporter: ErrorReporter::noop(),
+        }
+    }
 }
 
 #[derive(OpenApi)]
@@ -124,6 +145,7 @@ pub struct AppState {
         council::anonymize_record,
         council::resolve_case,
         council::list_jobs,
+        council::retry_job,
         opportunities::list_opportunities,
         opportunities::create_opportunity,
         opportunities::get_opportunity,
@@ -277,6 +299,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/v1/public/guidance", get(get_public_guidance))
         .route("/api/v1/openapi.json", get(openapi_json))
+        .route("/metrics", get(get_metrics))
         .merge(auth::router())
         .merge(records::router())
         .merge(coordinator::router())
@@ -288,6 +311,10 @@ pub fn router(state: AppState) -> Router {
         .merge(exports::router())
         .merge(admin::router())
         .merge(guidance::router())
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            metrics_middleware,
+        ))
         .layer(middleware::from_fn(security_headers_middleware))
         .with_state(state)
 }

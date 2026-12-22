@@ -6,8 +6,6 @@ use http_body_util::BodyExt;
 use junto_api::auth::SESSION_COOKIE_NAME;
 use junto_api::domain::records::{public_content_fingerprint, EvidenceItem};
 use junto_api::routes::{self, AppState};
-use junto_api::security::AuthRateLimiter;
-use junto_api::storage::ObjectStorage;
 use serde_json::{json, Value};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
@@ -99,12 +97,7 @@ async fn intake_duplicate_detection_correction_and_visibility_flow() {
         return;
     };
 
-    let app = routes::router(AppState {
-        pool: pool.clone(),
-        cookie_secure: false,
-        storage: ObjectStorage::local_temp(),
-        rate_limiter: AuthRateLimiter::with_limit(1000),
-    });
+    let app = routes::router(AppState::new_for_test(pool.clone()));
 
     let unique = Uuid::new_v4();
     let shared_name = format!("Artist {unique}");
@@ -325,12 +318,7 @@ async fn human_review_and_withdrawal_cases_enforce_invariants() {
         return;
     };
 
-    let app = routes::router(AppState {
-        pool: pool.clone(),
-        cookie_secure: false,
-        storage: ObjectStorage::local_temp(),
-        rate_limiter: AuthRateLimiter::with_limit(1000),
-    });
+    let app = routes::router(AppState::new_for_test(pool.clone()));
 
     let unique = Uuid::new_v4();
     let email = format!("cases-{unique}@demo.invalid");

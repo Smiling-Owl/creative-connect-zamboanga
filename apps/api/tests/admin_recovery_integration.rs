@@ -7,8 +7,6 @@ use junto_api::auth::{hash_password, SESSION_COOKIE_NAME};
 use junto_api::jobs::{enqueue_scheduled_digests, process_next_job, JOB_OVERDUE_REVIEW_DIGEST};
 use junto_api::notifications::NotificationClient;
 use junto_api::routes::{self, AppState};
-use junto_api::security::AuthRateLimiter;
-use junto_api::storage::ObjectStorage;
 use serde_json::{json, Value};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
@@ -69,12 +67,7 @@ async fn staff_admin_invite_session_revocation_and_deactivation_flow() {
         return;
     };
 
-    let app = routes::router(AppState {
-        pool: pool.clone(),
-        cookie_secure: false,
-        storage: ObjectStorage::local_temp(),
-        rate_limiter: AuthRateLimiter::with_limit(1000),
-    });
+    let app = routes::router(AppState::new_for_test(pool.clone()));
 
     let unique = Uuid::new_v4();
     let pw = "demo-password-1234";
@@ -286,12 +279,7 @@ async fn password_reset_and_daily_digest_scheduler_enforce_invariants() {
         return;
     };
 
-    let app = routes::router(AppState {
-        pool: pool.clone(),
-        cookie_secure: false,
-        storage: ObjectStorage::local_temp(),
-        rate_limiter: AuthRateLimiter::with_limit(1000),
-    });
+    let app = routes::router(AppState::new_for_test(pool.clone()));
 
     let unique = Uuid::new_v4();
     let email = format!("reset-{unique}@demo.invalid");

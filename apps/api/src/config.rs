@@ -7,6 +7,7 @@ pub struct Config {
     pub bind_addr: SocketAddr,
     pub cors_origin: String,
     pub session_cookie_secure: bool,
+    pub metrics_bearer_token: Option<String>,
 }
 
 impl Config {
@@ -28,12 +29,17 @@ impl Config {
                 .as_str(),
             "true" | "1" | "yes"
         );
+        let metrics_bearer_token = env::var("METRICS_BEARER_TOKEN")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty());
 
         Ok(Self {
             database_url,
             bind_addr,
             cors_origin,
             session_cookie_secure,
+            metrics_bearer_token,
         })
     }
 }

@@ -9,6 +9,9 @@
   let jobs = $state<JobSummaryDto[]>([]);
   let loading = $state(true);
   let errorMessage = $state<string | null>(null);
+  let retryingId = $state<number | null>(null);
+  let retrySuccess = $state<string | null>(null);
+  let retryError = $state<string | null>(null);
 
   function jobTone(state: string): BadgeTone {
     switch (state) {
@@ -65,6 +68,22 @@
     }
   }
 
+  async function handleRetry(job: JobSummaryDto) {
+    retryingId = job.id;
+    retrySuccess = null;
+    retryError = null;
+    try {
+      await api.retryCouncilJob(job.id);
+      retrySuccess = `Re-queued job #${job.id} (${formatKind(job.kind)}).`;
+      await loadJobs();
+    } catch (err) {
+      retryError =
+        err instanceof ApiClientError ? err.message : 'Unable to retry that job right now.';
+    } finally {
+      retryingId = null;
+    }
+  }
+
   onMount(() => {
     void loadJobs();
   });
@@ -100,6 +119,15 @@
     </span>
   </div>
 
+  {#if retrySuccess}
+    <Notice tone="success" title={retrySuccess} />
+  {/if}
+  {#if retryError}
+    <Notice tone="danger" role="alert" title="Could not retry job">
+      <p>{retryError}</p>
+    </Notice>
+  {/if}
+
   {#if errorMessage}
     <Notice tone="warning" title="Could not load jobs">
       <p>{errorMessage}</p>
@@ -127,6 +155,18 @@
           </p>
           {#if job.lastError}
             <p class="job-error">Last error: {job.lastError}</p>
+          {/if}
+          {#if job.state === 'dead_letter'}
+            <div class="action-row">
+              <button
+                type="button"
+                class="btn btn-secondary"
+                disabled={retryingId === job.id}
+                onclick={() => void handleRetry(job)}
+              >
+                {retryingId === job.id ? 'Retrying…' : 'Retry job'}
+              </button>
+            </div>
           {/if}
         </li>
       {/each}

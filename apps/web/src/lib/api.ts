@@ -1151,4 +1151,9 @@ export const api = {
     fetchVoid(`/api/v1/council/guidance/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     }),
+
+  retryCouncilJob: (id: number) =>
+    fetchJson<JobSummaryDto>(`/api/v1/council/jobs/${encodeURIComponent(String(id))}/retry`, {
+      method: 'POST',
+    }),
 };

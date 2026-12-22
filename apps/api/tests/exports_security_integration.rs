@@ -6,7 +6,6 @@ use http_body_util::BodyExt;
 use junto_api::auth::{hash_password, SESSION_COOKIE_NAME};
 use junto_api::routes::{self, AppState};
 use junto_api::security::AuthRateLimiter;
-use junto_api::storage::ObjectStorage;
 use serde_json::{json, Value};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
@@ -66,12 +65,7 @@ async fn exports_enforce_council_role_neutralize_formulas_and_audit() {
         return;
     };
 
-    let app = routes::router(AppState {
-        pool: pool.clone(),
-        cookie_secure: false,
-        storage: ObjectStorage::local_temp(),
-        rate_limiter: AuthRateLimiter::with_limit(100),
-    });
+    let app = routes::router(AppState::new_for_test(pool.clone()));
 
     let unique = Uuid::new_v4();
     let pw = "demo-password-1234";
@@ -215,12 +209,9 @@ async fn security_headers_present_and_auth_rate_limiter_enforces_429() {
         return;
     };
 
-    let app = routes::router(AppState {
-        pool,
-        cookie_secure: false,
-        storage: ObjectStorage::local_temp(),
-        rate_limiter: AuthRateLimiter::with_limit(2),
-    });
+    let mut state = AppState::new_for_test(pool);
+    state.rate_limiter = AuthRateLimiter::with_limit(2);
+    let app = routes::router(state);
 
     // 1. Security headers present on /api/v1/health
     let health_res = app
