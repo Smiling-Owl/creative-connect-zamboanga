@@ -136,15 +136,17 @@ test.describe('Milestone 3D exception-path and keyboard journeys', () => {
     await page.locator('#council-search').fill(sharedName);
     await page.getByRole('button', { name: 'Search' }).click();
 
-    const links = page.locator('ul.card-list li h2 a', { hasText: sharedName });
-    await expect(links).toHaveCount(2);
+    const cards = page.locator('li.queue-card', { hasText: sharedName });
+    await expect(cards).toHaveCount(2);
 
-    // Grab the first record's UUID
-    const firstHref = await links.nth(0).getAttribute('href');
-    const primaryId = firstHref!.split('/').pop()!;
+    const primaryCard = cards.filter({ hasNotText: 'Possible duplicate — council must resolve' }).first();
+    const dupCard = cards.filter({ hasText: 'Possible duplicate — council must resolve' }).first();
 
-    // Open the second record (which has duplicateFlag = true)
-    await links.nth(1).click();
+    const primaryHref = await primaryCard.locator('h2 a').getAttribute('href');
+    const primaryId = primaryHref!.split('/').pop()!;
+
+    // Open the duplicate record (which has duplicateFlag = true)
+    await dupCard.locator('h2 a').click();
     await expect(page.getByText('Possible duplicate — council must resolve')).toBeVisible();
 
     await page.locator('input[name="dupRes"][value="link_to_existing"]').check();
@@ -331,6 +333,13 @@ test.describe('Milestone 3D exception-path and keyboard journeys', () => {
 
     await page.goto('/guidance');
     await expect(page.getByText(guideTitle)).toBeVisible();
+
+    // Clean up test guidance card so seeded 8-card count stays intact
+    await page.goto('/council/guidance');
+    const deleteRow = page.locator('li.cms-row', { hasText: guideTitle });
+    await deleteRow.getByRole('button', { name: 'Delete' }).click();
+    await deleteRow.getByRole('button', { name: 'Confirm delete' }).click();
+    await expect(page.getByText(`Deleted guidance card "${guideTitle}".`)).toBeVisible();
   });
 
   test('Keyboard-only navigation on /access tabs and /guidance topic filters', async ({ page }) => {

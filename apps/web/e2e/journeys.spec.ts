@@ -223,7 +223,7 @@ test.describe('Full-stack JUNTO journeys', () => {
     await page.locator('#site-code').fill(siteCode);
     await page.locator('#site-name').fill(siteName);
     await page.getByRole('button', { name: 'Add site' }).click();
-    await expect(page.getByText(siteName)).toBeVisible();
+    await expect(page.locator('strong', { hasText: siteName })).toBeVisible();
 
     await page.goto('/council');
     const csvResp = await page.request.get('/api/v1/council/export/records.csv');
