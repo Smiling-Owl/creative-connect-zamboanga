@@ -164,13 +164,13 @@ async fn council_settings_updates_public_directory_contact_route() {
     sqlx::query(
         r#"
         INSERT INTO creative_records (
-            id, user_id, council_reference, display_name,
+            id, user_id, council_reference, display_name, legal_name,
             domain, subsector, practice, skills, general_location,
             interests, followup_mode, followup_channel, evidence_items,
             account_state, app_state, opted_in, public_review_state
         )
         VALUES (
-            $1, $2, $3, 'Prelaunch Listed Studio (fictional)',
+            $1, $2, $3, 'Prelaunch Listed Studio (fictional)', 'Prelaunch Listed Studio Legal (fictional)',
             'design', 'Graphic Design', 'Editorial Layout',
             '["typography"]'::jsonb, 'Demo District',
             '["referrals"]'::jsonb, 'direct', 'email', '[]'::jsonb,
