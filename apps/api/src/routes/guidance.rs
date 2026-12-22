@@ -416,11 +416,7 @@ pub async fn update_guidance(
     .fetch_one(&mut *tx)
     .await?;
 
-    let from_state = if prev_published {
-        "published"
-    } else {
-        "draft"
-    };
+    let from_state = if prev_published { "published" } else { "draft" };
     let to_state = if row.is_published {
         "published"
     } else {
