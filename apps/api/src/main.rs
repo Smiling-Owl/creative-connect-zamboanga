@@ -6,7 +6,9 @@ use axum::http::header::{HeaderName, AUTHORIZATION, CONTENT_TYPE};
 use axum::http::{HeaderValue, Method};
 use junto_api::config::Config;
 use junto_api::jobs::{enqueue_scheduled_digests, process_next_job};
+use junto_api::metrics::MetricsRegistry;
 use junto_api::notifications::NotificationClient;
+use junto_api::observability::ErrorReporter;
 use junto_api::routes::{self, AppState};
 use junto_api::security::AuthRateLimiter;
 use junto_api::storage::ObjectStorage;
@@ -101,6 +103,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         cookie_secure: cfg.session_cookie_secure,
         storage,
         rate_limiter: AuthRateLimiter::from_env(),
+        metrics: MetricsRegistry::new_arc(),
+        metrics_bearer_token: cfg.metrics_bearer_token,
+        error_reporter: ErrorReporter::from_env(),
     })
     .layer(cors)
     .layer(TraceLayer::new_for_http());

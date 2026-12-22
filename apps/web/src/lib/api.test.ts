@@ -1022,4 +1022,34 @@ describe('api client', () => {
       expect.objectContaining({ method: 'DELETE' }),
     );
   });
+
+  it('calls Milestone 3B retryCouncilJob endpoint', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        id: 42,
+        kind: 'send_email',
+        state: 'queued',
+        attempts: 0,
+        maxAttempts: 5,
+        runAfter: '2026-12-22T16:12:00Z',
+        lastError: null,
+        createdAt: '2026-12-22T16:00:00Z',
+        completedAt: null,
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const retried = await api.retryCouncilJob(42);
+    expect(retried.id).toBe(42);
+    expect(retried.state).toBe('queued');
+    expect(retried.attempts).toBe(0);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/council/jobs/42/retry',
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'include',
+      }),
+    );
+  });
 });

@@ -2,6 +2,13 @@
 
 Last updated: 2026-12-22.
 
+## Milestone 3B: Dead-Letter Job Retry, Observability, Deployment Templates, & API Docker CI — 2026-12-22 (`feature/milestone-3b`)
+
+- **Dead-Letter Job Retry**: Added `POST /api/v1/council/jobs/{id}/retry` (`Role::Council`, locks `jobs` row `FOR UPDATE`, rejects non-`dead_letter` with `409`, resets to `queued` with `attempts = 0`, logs `job_retried` in `audit_events`) and wired the **Retry job** action into `CouncilJobsPanel.svelte` on `M01`.
+- **Prometheus `/metrics` & HTTP Counters**: Added pure-std `MetricsRegistry` + `metrics_middleware` and `GET /metrics` (`text/plain; version=0.0.4`, optional `METRICS_BEARER_TOKEN` Bearer auth, HTTP request/status counters, SQLx pool gauges, live Postgres job state gauges, zero PII).
+- **Optional Env-Gated Sentry Hook**: Added `SentryConfig::parse` and `ErrorReporter` (`apps/api/src/observability.rs`), complete no-op when `SENTRY_DSN` is unset, PII-free fire-and-forget reporting when configured.
+- **Deployment Templates & Full Docker CI**: Added `fly.toml` (`sin` region), `deploy/Caddyfile`, `deploy/.env.prod.example`, and updated `.github/workflows/check.yml` (`packaging` job) to build both `apps/web/Dockerfile` and `apps/api/Dockerfile` via Buildx with GHA caching.
+
 ## Milestones 3C & 3D: RA 10173 Privacy, Guidance CMS, Exception E2E, & OpenAPI Typegen CI — 2026-12-22 (`feature/milestone-3cd`)
 
 - **Milestone 3C (RA 10173 DSAR Export, Audited Withdrawal Anonymization, & Postgres Council Guidance CMS)**:

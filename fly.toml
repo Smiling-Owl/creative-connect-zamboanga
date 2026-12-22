@@ -1,0 +1,27 @@
+app = "junto-api"
+primary_region = "sin"
+
+[build]
+  dockerfile = "apps/api/Dockerfile"
+
+[env]
+  API_BIND_ADDR = "0.0.0.0:8080"
+  SESSION_COOKIE_SECURE = "true"
+  AUTH_RATE_LIMIT_PER_MIN = "30"
+  NOTIFIER_MODE = "noop"
+  RUST_LOG = "junto_api=info,tower_http=info"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+  [[http_service.checks]]
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "15s"
+    method = "GET"
+    path = "/api/v1/health"

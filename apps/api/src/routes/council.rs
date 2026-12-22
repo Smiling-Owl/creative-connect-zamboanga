@@ -64,6 +64,7 @@ pub fn router() -> Router<AppState> {
         )
         .route("/api/v1/council/cases/{id}/resolve", post(resolve_case))
         .route("/api/v1/council/jobs", get(list_jobs))
+        .route("/api/v1/council/jobs/{id}/retry", post(retry_job))
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
@@ -136,6 +137,98 @@ pub async fn list_jobs(
         .collect();
 
     Ok(Json(items))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/council/jobs/{id}/retry",
+    params(
+        ("id" = i64, Path, description = "Dead-letter job ID")
+    ),
+    responses(
+        (status = 200, description = "Dead-letter job reset to queued for retry", body = JobSummaryDto),
+        (status = 401, description = "Not authenticated", body = crate::error::ErrorBody),
+        (status = 403, description = "Council role required", body = crate::error::ErrorBody),
+        (status = 404, description = "Job not found", body = crate::error::ErrorBody),
+        (status = 409, description = "Only dead_letter jobs can be retried", body = crate::error::ErrorBody)
+    )
+)]
+pub async fn retry_job(
+    State(state): State<AppState>,
+    session: AuthenticatedSession,
+    Path(job_id): Path<i64>,
+) -> Result<Json<JobSummaryDto>, ApiError> {
+    require_council(&session)?;
+
+    let mut tx = state.pool.begin().await?;
+    let current = sqlx::query_as::<_, JobSummaryRow>(
+        r#"
+        SELECT id, kind, state, attempts, max_attempts,
+               run_after, last_error, created_at, completed_at
+        FROM jobs
+        WHERE id = $1
+        FOR UPDATE
+        "#,
+    )
+    .bind(job_id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+
+    if current.state != "dead_letter" {
+        return Err(ApiError::Conflict(
+            "Only dead-letter jobs can be retried.".to_string(),
+        ));
+    }
+
+    let updated = sqlx::query_as::<_, JobSummaryRow>(
+        r#"
+        UPDATE jobs
+        SET state = 'queued',
+            attempts = 0,
+            run_after = now(),
+            last_error = NULL,
+            locked_at = NULL,
+            completed_at = NULL
+        WHERE id = $1
+        RETURNING id, kind, state, attempts, max_attempts,
+                  run_after, last_error, created_at, completed_at
+        "#,
+    )
+    .bind(job_id)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    let reason = format!("job:{job_id}");
+    append_audit_event(
+        &mut tx,
+        AuditEventInput {
+            actor_id: Some(session.user.id),
+            actor_role: session.user.role.as_str(),
+            via_coordinator_id: None,
+            entity_type: AuditEntityType::Account,
+            entity_id: session.user.id,
+            action: "job_retried",
+            from_state: Some("dead_letter"),
+            to_state: Some("queued"),
+            reason: Some(&reason),
+        },
+    )
+    .await?;
+
+    tx.commit().await?;
+
+    Ok(Json(JobSummaryDto {
+        id: updated.id,
+        kind: updated.kind,
+        state: updated.state,
+        attempts: updated.attempts,
+        max_attempts: updated.max_attempts,
+        run_after: updated.run_after,
+        last_error: updated.last_error,
+        created_at: updated.created_at,
+        completed_at: updated.completed_at,
+    }))
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]

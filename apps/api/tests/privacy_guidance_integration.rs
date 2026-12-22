@@ -5,8 +5,6 @@ use axum::http::{header, Method, Request, StatusCode};
 use http_body_util::BodyExt;
 use junto_api::auth::{hash_password, SESSION_COOKIE_NAME};
 use junto_api::routes::{self, AppState};
-use junto_api::security::AuthRateLimiter;
-use junto_api::storage::ObjectStorage;
 use serde_json::{json, Value};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
@@ -94,12 +92,7 @@ async fn dsar_export_and_withdrawal_anonymization_enforce_ra10173() {
         return;
     };
 
-    let app = routes::router(AppState {
-        pool: pool.clone(),
-        cookie_secure: false,
-        storage: ObjectStorage::local_temp(),
-        rate_limiter: AuthRateLimiter::with_limit(1000),
-    });
+    let app = routes::router(AppState::new_for_test(pool.clone()));
 
     let unique = Uuid::new_v4();
     let pw = "demo-password-1234";
@@ -363,12 +356,7 @@ async fn guidance_cms_crud_and_public_visibility() {
         return;
     };
 
-    let app = routes::router(AppState {
-        pool: pool.clone(),
-        cookie_secure: false,
-        storage: ObjectStorage::local_temp(),
-        rate_limiter: AuthRateLimiter::with_limit(1000),
-    });
+    let app = routes::router(AppState::new_for_test(pool.clone()));
 
     let unique = Uuid::new_v4();
     let pw = "demo-password-1234";
