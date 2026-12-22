@@ -29,34 +29,60 @@
         Browse directory
       </a>
     </div>
-    <img class="hero-logo" src="/junto-logo-512.png" alt="" width="260" height="260" />
+
+    <svg
+      class="hero-sail"
+      viewBox="0 0 220 200"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <polygon points="30,180 110,20 110,180" fill="var(--vinta-orange)" opacity="0.92" />
+      <polygon points="114,180 114,44 196,180" fill="var(--vinta-yellow)" opacity="0.95" />
+      <polygon points="62,180 132,68 152,180" fill="var(--vinta-green)" opacity="0.88" />
+      <polygon points="12,180 86,88 94,180" fill="var(--vinta-blue)" opacity="0.9" />
+    </svg>
   </section>
 
-  <div class="public-grid">
-    <article class="public-card">
-      <h3>Creative directory</h3>
-      <p>
-        Explore verified Zamboanga creatives who opted into public listing, filtered by RA 11904 creative domain,
-        sub-sector, skill, and general location.
-      </p>
-      <a href="/directory" onclick={(e) => onNavigate('/directory', e)}>Open directory</a>
+  <div class="entry-tiles" aria-label="Public entry points">
+    <article class="entry-tile">
+      <div>
+        <h3>Creative directory</h3>
+        <p>
+          Explore verified Zamboanga creatives who opted into public listing, filtered by RA 11904 creative domain and
+          skill.
+        </p>
+      </div>
+      <a href="/directory" onclick={(e) => onNavigate('/directory', e)}>Open directory →</a>
     </article>
 
-    <article class="public-card">
-      <h3>Opportunities</h3>
-      <p>
-        Browse council-curated workshops, exhibitions, grants, and referrals with clear eligibility, deadlines, and
-        capacity.
-      </p>
-      <a href="/opportunities" onclick={(e) => onNavigate('/opportunities', e)}>View opportunities</a>
+    <article class="entry-tile">
+      <div>
+        <h3>Opportunities</h3>
+        <p>
+          Browse council-curated workshops, exhibitions, grants, and referrals with clear eligibility and dates.
+        </p>
+      </div>
+      <a href="/opportunities" onclick={(e) => onNavigate('/opportunities', e)}>View opportunities →</a>
     </article>
 
-    <article class="public-card">
-      <h3>Support &amp; guidance</h3>
-      <p>
-        Plain-language notes on formalization, IP protection, and how to join with help from a local coordinator.
-      </p>
-      <a href="/guidance" onclick={(e) => onNavigate('/guidance', e)}>Read guidance</a>
+    <article class="entry-tile">
+      <div>
+        <h3>Support &amp; guidance</h3>
+        <p>
+          Plain-language notes on formalization, IP protection, and how to join with help from a local coordinator.
+        </p>
+      </div>
+      <a href="/guidance" onclick={(e) => onNavigate('/guidance', e)}>Read guidance →</a>
+    </article>
+
+    <article class="entry-tile">
+      <div>
+        <h3>Register or sign in</h3>
+        <p>
+          Create an account, sign in to check your status, or claim an assisted record started at a hub site.
+        </p>
+      </div>
+      <a href="/access" onclick={(e) => onNavigate('/access', e)}>Account access →</a>
     </article>
   </div>
 

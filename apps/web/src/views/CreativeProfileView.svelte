@@ -15,6 +15,8 @@
   } from '../lib/intakeDraft.svelte';
   import type { RoutePath } from '../lib/router.svelte';
   import Badge from '../components/Badge.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
+  import LoadingSkeleton from '../components/LoadingSkeleton.svelte';
   import Notice from '../components/Notice.svelte';
   import PublicProfileCard from '../components/PublicProfileCard.svelte';
 
@@ -330,23 +332,20 @@
   </div>
 
   {#if loading}
-    <div class="public-card" role="status" aria-live="polite">
-      <p class="muted">Loading your profile settings…</p>
+    <div class="public-card">
+      <LoadingSkeleton lines={5} label="Loading your profile settings…" />
     </div>
   {:else if loadError}
     <Notice tone="danger" role="alert" title="Could not load profile">
       <p>{loadError}</p>
     </Notice>
   {:else if !record}
-    <div class="public-card">
-      <h2>No creative record yet</h2>
-      <p class="muted">Submit a creative intake application first to manage your profile and privacy settings.</p>
-      <div class="action-row">
-        <a class="btn btn-primary" href="/apply" onclick={(e) => onNavigate('/apply', e)}>
-          Start creative intake
-        </a>
-      </div>
-    </div>
+    <EmptyState
+      title="No creative record yet"
+      body="Submit a creative intake application first to manage your profile and privacy settings."
+      actionLabel="Start creative intake"
+      onAction={() => onNavigate('/apply')}
+    />
   {:else}
     {#if saveStatus}
       <Notice tone="success" title={saveStatus} />
@@ -619,8 +618,32 @@
   .evidence-group {
     display: grid;
     gap: var(--space-3);
-    padding-top: var(--space-3);
+    margin: 0;
+    padding: var(--space-4) 0 0;
+    border: 0;
     border-top: 1px solid var(--color-divider);
+  }
+
+  .profile-form :global(.check-field),
+  .profile-form :global(.choice-row) {
+    min-height: var(--tap-min);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-divider);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    cursor: pointer;
+  }
+
+  .profile-form :global(.check-field input),
+  .profile-form :global(.choice-row input) {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--color-accent);
   }
 
   .upload-box {

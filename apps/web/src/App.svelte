@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import {
     api,
     type DomainTaxonomyEntry,
@@ -45,6 +45,7 @@
   let taxonomy = $state<DomainTaxonomyEntry[]>([]);
   let menuButtonEl = $state<HTMLButtonElement | null>(null);
   let headerEl = $state<HTMLElement | null>(null);
+  let mainEl = $state<HTMLElement | null>(null);
 
   function navItemsForRole(role: UserRole): { path: RoutePath; label: string }[] {
     switch (role) {
@@ -134,10 +135,12 @@
     }
   }
 
-  function go(path: RoutePath, event?: MouseEvent) {
+  async function go(path: RoutePath, event?: MouseEvent) {
     event?.preventDefault();
     router.navigate(path);
     menuOpen = false;
+    await tick();
+    mainEl?.focus();
   }
 
   async function handleHeaderSignOut() {
@@ -231,7 +234,7 @@
     </div>
   </header>
 
-  <main id="main-content" tabindex="-1">
+  <main id="main-content" tabindex="-1" bind:this={mainEl}>
     {#if apiError}
       <div class="notice notice-warning" role="status">
         <strong>Backend offline:</strong> {apiError}

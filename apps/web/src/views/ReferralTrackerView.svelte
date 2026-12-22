@@ -8,6 +8,8 @@
   } from '../lib/api';
   import type { RoutePath } from '../lib/router.svelte';
   import Badge, { type BadgeTone } from '../components/Badge.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
+  import LoadingSkeleton from '../components/LoadingSkeleton.svelte';
   import Notice from '../components/Notice.svelte';
 
   interface Props {
@@ -166,6 +168,12 @@
     }, 'Support outcome recorded.');
   }
 
+  const capPct = $derived(
+    data && data.opportunity.capacity > 0
+      ? Math.min(100, Math.round((data.opportunity.usedPlaces / data.opportunity.capacity) * 100))
+      : 0,
+  );
+
   $effect(() => {
     void loadTracker(opportunityId);
   });
@@ -201,8 +209,8 @@
   {/if}
 
   {#if loading}
-    <div class="public-card" role="status" aria-live="polite">
-      <p class="muted">Loading referral roster…</p>
+    <div class="public-card">
+      <LoadingSkeleton lines={4} label="Loading referral roster…" />
     </div>
   {:else if loadError}
     <Notice tone="danger" role="alert" title="Could not load referral tracker">
@@ -210,17 +218,29 @@
     </Notice>
   {:else if data}
     <article class="public-card capacity-card">
-      <div>
-        <h2>Capacity &amp; status</h2>
-        <p class="muted">
-          Status: <strong>{data.opportunity.state}</strong> · Deadline: {data.opportunity.deadlineDate}
-        </p>
+      <div class="capacity-head">
+        <div>
+          <h2>Capacity &amp; status</h2>
+          <p class="muted">
+            Status: <strong>{data.opportunity.state}</strong> · Deadline: {data.opportunity.deadlineDate}
+          </p>
+        </div>
+        <div class="capacity-figures">
+          <span class="figure-value">{data.opportunity.usedPlaces} / {data.opportunity.capacity}</span>
+          <span class="figure-label">
+            places used ({data.opportunity.remainingPlaces} remaining)
+          </span>
+        </div>
       </div>
-      <div class="capacity-figures">
-        <span class="figure-value">{data.opportunity.usedPlaces} / {data.opportunity.capacity}</span>
-        <span class="figure-label">
-          places used ({data.opportunity.remainingPlaces} remaining)
-        </span>
+      <div
+        class="capacity-meter"
+        role="progressbar"
+        aria-label="Confirmed places capacity"
+        aria-valuemin={0}
+        aria-valuemax={data.opportunity.capacity}
+        aria-valuenow={data.opportunity.usedPlaces}
+      >
+        <div class="capacity-meter-fill" style:width={`${capPct}%`}></div>
       </div>
     </article>
 
@@ -261,7 +281,10 @@
     <section class="public-card tracker-panel" aria-labelledby="m05-roster-heading">
       <h2 id="m05-roster-heading">Referral roster ({referralEntries.length})</h2>
       {#if referralEntries.length === 0}
-        <p class="muted">No creatives have expressed interest or been invited yet.</p>
+        <EmptyState
+          title="No creatives have expressed interest or been invited yet."
+          body="Use the invitation form above to invite a verified creative, or wait for creatives to express interest."
+        />
       {:else}
         <div class="referral-list">
           {#each referralEntries as { ref, badge, needsOutcomeReason, canRecordOutcome } (ref.id)}
@@ -419,6 +442,11 @@
 
 <style>
   .capacity-card {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .capacity-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -428,6 +456,20 @@
 
   .capacity-figures {
     text-align: right;
+  }
+
+  .capacity-meter {
+    height: 10px;
+    width: 100%;
+    border-radius: 999px;
+    background: var(--color-track);
+    overflow: hidden;
+  }
+
+  .capacity-meter-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--color-accent);
   }
 
   .tracker-panel {

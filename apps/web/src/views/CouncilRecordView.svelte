@@ -9,6 +9,8 @@
   import { projectRecordPreview } from '../lib/intakeDraft.svelte';
   import type { RoutePath } from '../lib/router.svelte';
   import Badge from '../components/Badge.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
+  import LoadingSkeleton from '../components/LoadingSkeleton.svelte';
   import Notice from '../components/Notice.svelte';
   import PublicProfileCard from '../components/PublicProfileCard.svelte';
 
@@ -314,8 +316,8 @@
   {/if}
 
   {#if loading}
-    <div class="public-card" role="status" aria-live="polite">
-      <p class="muted">Loading application record…</p>
+    <div class="public-card">
+      <LoadingSkeleton lines={5} label="Loading application record…" />
     </div>
   {:else if loadError}
     <Notice tone="danger" role="alert" title="Could not load record">
@@ -410,7 +412,10 @@
     <section class="public-card panel-stack" aria-labelledby="m02-uploads-heading">
       <h2 id="m02-uploads-heading">Uploaded evidence files ({uploads.length})</h2>
       {#if uploads.length === 0}
-        <p class="muted">No active uploaded files attached to this record.</p>
+        <EmptyState
+          title="No active uploaded files attached to this record."
+          body="Text work sample descriptions above remain valid for council verification."
+        />
       {:else}
         <ul class="record-list">
           {#each uploads as upload (upload.id)}
@@ -658,7 +663,10 @@
     <section class="public-card panel-stack" aria-labelledby="m02-cases-heading">
       <h2 id="m02-cases-heading">Cases ({detail.cases.length})</h2>
       {#if detail.cases.length === 0}
-        <p class="muted">No open or resolved cases on this record.</p>
+        <EmptyState
+          title="No open or resolved cases on this record."
+          body="Human review, correction, or withdrawal requests from the creative will appear here."
+        />
       {:else}
         <ul class="record-list">
           {#each detail.cases as item (item.id)}
@@ -727,7 +735,7 @@
     </section>
 
     {#if hasWithdrawalCase && !detail.record.anonymizedAt}
-      <form class="public-card panel-stack" novalidate onsubmit={handleAnonymize}>
+      <form class="public-card panel-stack danger-zone-card" novalidate onsubmit={handleAnonymize}>
         <h2>Audited RA 10173 anonymization</h2>
         <Notice tone="danger" title="Permanent PII scrubbing">
           <p>
@@ -836,7 +844,44 @@
   .decision-subpanel {
     display: grid;
     gap: var(--space-3);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--color-divider);
+    padding: var(--space-4);
+    border: 1px solid var(--color-divider);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-muted);
+  }
+
+  .decision-subpanel h3 {
+    margin: 0;
+  }
+
+  .danger-zone-card {
+    background: var(--tone-danger-bg);
+    border-color: var(--tone-danger-ink);
+  }
+
+  .danger-zone-card h2 {
+    color: var(--tone-danger-ink);
+  }
+
+  .panel-stack :global(.check-field),
+  .panel-stack :global(.choice-row) {
+    min-height: var(--tap-min);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-divider);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    cursor: pointer;
+  }
+
+  .panel-stack :global(.check-field input),
+  .panel-stack :global(.choice-row input) {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--color-accent);
   }
 </style>

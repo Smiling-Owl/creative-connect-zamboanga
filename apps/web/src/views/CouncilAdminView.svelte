@@ -13,6 +13,8 @@
   import { auth } from '../lib/auth.svelte';
   import type { RoutePath } from '../lib/router.svelte';
   import Badge from '../components/Badge.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
+  import LoadingSkeleton from '../components/LoadingSkeleton.svelte';
   import Notice from '../components/Notice.svelte';
 
   interface Props {
@@ -223,14 +225,17 @@
   {/if}
 
   {#if loading}
-    <div class="public-card" role="status" aria-live="polite">
-      <p class="muted">Loading sites and staff roster…</p>
+    <div class="public-card">
+      <LoadingSkeleton lines={4} label="Loading sites and staff roster…" />
     </div>
   {:else}
     <section class="public-card admin-section" aria-labelledby="sites-heading">
       <h2 id="sites-heading">Community hub sites ({sites.length})</h2>
       {#if sites.length === 0}
-        <p class="muted">No community hub sites configured yet.</p>
+        <EmptyState
+          title="No community hub sites configured yet."
+          body="Add a barangay hall, school, or council office site below to assign coordinators."
+        />
       {:else}
         <ul class="record-list">
           {#each sites as site (site.id)}

@@ -8,6 +8,8 @@
   } from '../lib/api';
   import type { RoutePath } from '../lib/router.svelte';
   import Badge from '../components/Badge.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
+  import LoadingSkeleton from '../components/LoadingSkeleton.svelte';
   import Notice from '../components/Notice.svelte';
 
   interface Props {
@@ -176,20 +178,17 @@
     {/if}
   </p>
 
-  {#if !loading && profiles.length === 0}
-    <div class="public-card">
-      <h2>No matching creative profiles</h2>
-      <p class="muted">
-        {hasActiveFilters
-          ? 'Try clearing one or more filters to see all listed creatives.'
-          : 'No published creative profiles are listed in PostgreSQL yet.'}
-      </p>
-      {#if hasActiveFilters}
-        <div class="action-row">
-          <button type="button" class="btn btn-secondary" onclick={clearFilters}>Clear all filters</button>
-        </div>
-      {/if}
-    </div>
+  {#if loading}
+    <LoadingSkeleton lines={4} label="Loading listed creative profiles…" />
+  {:else if profiles.length === 0}
+    <EmptyState
+      title="No matching creative profiles"
+      body={hasActiveFilters
+        ? 'Try clearing one or more filters to see all listed creatives.'
+        : 'No published creative profiles are listed in PostgreSQL yet.'}
+      actionLabel={hasActiveFilters ? 'Clear all filters' : undefined}
+      onAction={hasActiveFilters ? clearFilters : undefined}
+    />
   {:else if profiles.length > 0}
     <ul class="card-list">
       {#each profiles as profile (profile.id)}

@@ -3,6 +3,8 @@
   import { api, ApiClientError, type ReferralDto, type ReferralState } from '../lib/api';
   import type { RoutePath } from '../lib/router.svelte';
   import Badge, { type BadgeTone } from '../components/Badge.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
+  import LoadingSkeleton from '../components/LoadingSkeleton.svelte';
   import Notice from '../components/Notice.svelte';
   import NotificationList from '../components/NotificationList.svelte';
 
@@ -185,17 +187,16 @@
   {/if}
 
   {#if loading}
-    <div class="public-card" role="status" aria-live="polite">
-      <p class="muted">Loading your referrals…</p>
+    <div class="public-card">
+      <LoadingSkeleton lines={4} label="Loading your referrals…" />
     </div>
   {:else if entries.length === 0}
-    <div class="public-card">
-      <h2>No referrals yet</h2>
-      <p class="muted">
-        Once your creative record is verified, you can express interest in published opportunities or accept council
-        invitations here.
-      </p>
-    </div>
+    <EmptyState
+      title="No referrals yet"
+      body="Once your creative record is verified, you can express interest in published opportunities or accept council invitations here."
+      actionLabel="Browse opportunities"
+      onAction={() => onNavigate('/opportunities')}
+    />
   {:else}
     <ul class="card-list">
       {#each entries as { ref, badge, canWithdraw, canRequestCorrection } (ref.id)}

@@ -8,6 +8,8 @@
   } from '../lib/api';
   import type { RoutePath } from '../lib/router.svelte';
   import Badge from '../components/Badge.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
+  import LoadingSkeleton from '../components/LoadingSkeleton.svelte';
   import Notice from '../components/Notice.svelte';
 
   interface Props {
@@ -317,9 +319,12 @@
   <section class="public-card cms-list" aria-labelledby="cms-list-heading">
     <h2 id="cms-list-heading">All guidance cards ({items.length})</h2>
     {#if loading}
-      <p class="muted" role="status" aria-live="polite">Loading guidance cards…</p>
+      <LoadingSkeleton lines={4} label="Loading guidance cards…" />
     {:else if items.length === 0}
-      <p class="muted">No guidance cards in the database yet.</p>
+      <EmptyState
+        title="No guidance cards in the database yet."
+        body="Use the form above to create and publish support guidance notes."
+      />
     {:else}
       <ul class="record-list">
         {#each items as item (item.id)}
