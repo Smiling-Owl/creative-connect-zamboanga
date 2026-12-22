@@ -128,12 +128,18 @@ jobs:
 
       - name: Build and seed Rust API
         run: |
-          cargo build --manifest-path apps/api/Cargo.toml --bin junto-api --bin seed
+          cargo build --manifest-path apps/api/Cargo.toml --bin junto-api --bin seed --bin dump_openapi
           ./apps/api/target/debug/seed
 
       - name: Install web dependencies
         working-directory: apps/web
         run: npm ci
+
+      - name: Verify OpenAPI spec & TypeScript typegen
+        run: |
+          ./apps/api/target/debug/dump_openapi > /tmp/junto-openapi.json
+          ./apps/web/node_modules/.bin/openapi-typescript /tmp/junto-openapi.json -o apps/web/src/lib/api-types.d.ts
+          npm --prefix apps/web run check
 
       - name: Install Playwright Chromium
         working-directory: apps/web

@@ -135,7 +135,7 @@ pub struct RecordOutcomePayload {
 }
 
 #[derive(sqlx::FromRow)]
-struct ReferralJoinRow {
+pub(crate) struct ReferralJoinRow {
     id: Uuid,
     creative_record_id: Uuid,
     creative_display_name: String,
@@ -152,7 +152,7 @@ struct ReferralJoinRow {
 }
 
 impl ReferralJoinRow {
-    fn into_dto(self) -> ReferralDto {
+    pub(crate) fn into_dto(self) -> ReferralDto {
         ReferralDto {
             id: self.id,
             creative_record_id: self.creative_record_id,
@@ -204,7 +204,7 @@ struct CandidateRow {
     has_referral: bool,
 }
 
-const REFERRAL_SELECT: &str = r#"
+pub(crate) const REFERRAL_SELECT: &str = r#"
     SELECT r.id,
            r.creative_record_id,
            cr.display_name AS creative_display_name,

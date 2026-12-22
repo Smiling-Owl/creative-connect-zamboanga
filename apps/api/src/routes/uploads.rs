@@ -65,7 +65,7 @@ pub struct TakedownUploadResponse {
 }
 
 #[derive(sqlx::FromRow)]
-struct UploadRow {
+pub(crate) struct UploadRow {
     id: Uuid,
     owner_user_id: Uuid,
     creative_record_id: Option<Uuid>,
@@ -79,7 +79,7 @@ struct UploadRow {
 }
 
 impl UploadRow {
-    fn into_dto(self) -> UploadDto {
+    pub(crate) fn into_dto(self) -> UploadDto {
         UploadDto {
             id: self.id,
             original_filename: self.original_filename,

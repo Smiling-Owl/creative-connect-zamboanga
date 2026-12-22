@@ -167,6 +167,7 @@ export interface CreativeRecordDetail {
   optedIn: boolean;
   publicReviewState: PublicReviewState;
   isListed: boolean;
+  anonymizedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -508,6 +509,65 @@ export interface TakedownUploadResponse {
   id: string;
   takenDownAt: string;
   reason: string;
+}
+
+export interface ExportAccountDto {
+  id: string;
+  email: string | null;
+  displayName: string;
+  role: AuthRole;
+  createdAt: string;
+}
+
+export interface CreativeDataExportDto {
+  exportedAt: string;
+  notice: string;
+  account: ExportAccountDto;
+  record: CreativeRecordDetail | null;
+  uploads: UploadDto[];
+  referrals: ReferralDto[];
+  cases: CaseDto[];
+  auditHistory: AuditEventDto[];
+}
+
+export interface AnonymizeRecordResponse {
+  id: string;
+  anonymizedAt: string;
+  reason: string;
+  uploadsDeleted: number;
+  sessionsRevoked: number;
+}
+
+export type GuidanceTopicId = 'formalization' | 'ip' | 'support';
+
+export interface CouncilGuidanceItem {
+  id: string;
+  slug: string;
+  topic: GuidanceTopicId;
+  title: string;
+  summary: string;
+  points: string[];
+  sourceLabel: string;
+  lastReviewed: string;
+  nextStepLabel: string | null;
+  nextStepPath: string | null;
+  sortOrder: number;
+  isPublished: boolean;
+  updatedAt: string;
+}
+
+export interface GuidancePayload {
+  slug?: string;
+  topic: GuidanceTopicId;
+  title: string;
+  summary: string;
+  points: string[];
+  sourceLabel: string;
+  lastReviewed: string;
+  nextStepLabel?: string | null;
+  nextStepPath?: string | null;
+  sortOrder?: number;
+  isPublished?: boolean;
 }
 
 export interface AuthUser {
@@ -1061,4 +1121,34 @@ export const api = {
         body: JSON.stringify({ reason }),
       },
     ),
+
+  exportMyData: () => fetchJson<CreativeDataExportDto>('/api/v1/records/me/export'),
+
+  anonymizeRecord: (id: string, reason: string) =>
+    fetchJson<AnonymizeRecordResponse>(
+      `/api/v1/council/records/${encodeURIComponent(id)}/anonymize`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      },
+    ),
+
+  councilGuidance: () => fetchJson<CouncilGuidanceItem[]>('/api/v1/council/guidance'),
+
+  createGuidance: (payload: GuidancePayload) =>
+    fetchJson<CouncilGuidanceItem>('/api/v1/council/guidance', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateGuidance: (id: string, payload: GuidancePayload) =>
+    fetchJson<CouncilGuidanceItem>(`/api/v1/council/guidance/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteGuidance: (id: string) =>
+    fetchVoid(`/api/v1/council/guidance/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
 };

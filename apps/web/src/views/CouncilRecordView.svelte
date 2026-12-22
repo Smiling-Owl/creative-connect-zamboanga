@@ -54,7 +54,14 @@
   let takedownReasons = $state<Record<string, string>>({});
   let openingUploadId = $state<string | null>(null);
 
+  // RA 10173 withdrawal anonymization
+  let anonymizeConfirmed = $state(false);
+  let anonymizeReason = $state('');
+
   const preview = $derived(detail ? projectRecordPreview(detail.record) : null);
+  const hasWithdrawalCase = $derived(
+    (detail?.cases ?? []).some((c) => c.kind === 'withdrawal'),
+  );
   const canApprove = $derived(
     detail !== null &&
       detail.record.appState === 'under_review' &&
@@ -108,6 +115,25 @@
       await api.takedownUpload(upload.id, reason);
       takedownReasons = { ...takedownReasons, [upload.id]: '' };
     }, `Took down "${upload.originalFilename}" and recorded the action in the audit timeline.`);
+  }
+
+  async function handleAnonymize(event: SubmitEvent) {
+    event.preventDefault();
+    if (!detail) return;
+    if (!anonymizeConfirmed) {
+      actionError = 'Check the confirmation box before permanently anonymizing this record.';
+      return;
+    }
+    if (!anonymizeReason.trim()) {
+      actionError = 'Enter a reason before anonymizing this withdrawn record.';
+      return;
+    }
+    await runAction(async () => {
+      const resp = await api.anonymizeRecord(detail!.record.id, anonymizeReason.trim());
+      anonymizeConfirmed = false;
+      anonymizeReason = '';
+      actionSuccess = `Record anonymized (${resp.uploadsDeleted} uploads deleted, ${resp.sessionsRevoked} sessions revoked).`;
+    }, 'Record permanently anonymized.');
   }
 
   function formatBytes(bytes: number): string {
@@ -319,7 +345,18 @@
         {#if detail.record.updatePending}
           <Badge label="Update waiting for council review" tone="warning" />
         {/if}
+        {#if detail.record.anonymizedAt}
+          <Badge label="Anonymized (RA 10173)" tone="danger" />
+        {/if}
       </div>
+
+      {#if detail.record.anonymizedAt}
+        <Notice tone="neutral" title="Record anonymized">
+          <p>
+            Personal data for this withdrawn record was scrubbed on {formatTimestamp(detail.record.anonymizedAt)}.
+          </p>
+        </Notice>
+      {/if}
 
       <h2>Full application readback</h2>
       <dl class="detail-list">
@@ -688,6 +725,41 @@
         </ul>
       {/if}
     </section>
+
+    {#if hasWithdrawalCase && !detail.record.anonymizedAt}
+      <form class="public-card panel-stack" novalidate onsubmit={handleAnonymize}>
+        <h2>Audited RA 10173 anonymization</h2>
+        <Notice tone="danger" title="Permanent PII scrubbing">
+          <p>
+            This record has a withdrawal request. Anonymizing permanently scrubs the creative's personal details,
+            deletes all active evidence uploads, revokes active sessions, and preserves the anonymized audit log.
+          </p>
+        </Notice>
+
+        <label class="field-inline" for="m02-anonymize-reason">
+          <span>Reason for anonymization (required)</span>
+          <textarea
+            id="m02-anonymize-reason"
+            required
+            placeholder="e.g., Creative withdrawal request processed under RA 10173"
+            bind:value={anonymizeReason}
+          ></textarea>
+        </label>
+
+        <label class="check-field" for="m02-anonymize-confirm">
+          <input id="m02-anonymize-confirm" type="checkbox" bind:checked={anonymizeConfirmed} />
+          <span>
+            <strong>Confirm:</strong> I understand this permanently scrubs PII and cannot be undone.
+          </span>
+        </label>
+
+        <div class="action-row">
+          <button type="submit" class="btn btn-danger" disabled={actionBusy}>
+            {actionBusy ? 'Anonymizing…' : 'Permanently anonymize record'}
+          </button>
+        </div>
+      </form>
+    {/if}
 
     {#if detail.linkedRecords.length > 0}
       <section class="public-card panel-stack" aria-labelledby="linked-history-heading">

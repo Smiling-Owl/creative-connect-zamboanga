@@ -937,4 +937,89 @@ describe('api client', () => {
       }),
     );
   });
+
+  it('calls Milestone 3C DSAR export, anonymization, and guidance CMS endpoints', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          exportedAt: '2026-12-22T00:00:00Z',
+          notice: 'RA 10173 export',
+          account: { id: 'u1', email: 'jun@demo.invalid', displayName: 'Jun', role: 'creative', createdAt: '2026-12-20T00:00:00Z' },
+          record: null,
+          uploads: [],
+          referrals: [],
+          cases: [],
+          auditHistory: [],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          id: 'rec-1',
+          anonymizedAt: '2026-12-22T00:00:00Z',
+          reason: 'Withdrawal processed',
+          uploadsDeleted: 1,
+          sessionsRevoked: 2,
+        }),
+      })
+      .mockResolvedValueOnce({ ok: true, json: async () => [] })
+      .mockResolvedValueOnce({ ok: true, status: 201, json: async () => ({ id: 'g-1', slug: 'new-guide' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ id: 'g-1', isPublished: false }) })
+      .mockResolvedValueOnce({ ok: true, status: 204 });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const dsar = await api.exportMyData();
+    expect(dsar.notice).toBe('RA 10173 export');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/records/me/export',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+
+    const anon = await api.anonymizeRecord('rec-1', 'Withdrawal processed');
+    expect(anon.uploadsDeleted).toBe(1);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/council/records/rec-1/anonymize',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ reason: 'Withdrawal processed' }),
+      }),
+    );
+
+    await api.councilGuidance();
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      '/api/v1/council/guidance',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+
+    const guidePayload = {
+      topic: 'formalization' as const,
+      title: 'New guide',
+      summary: 'Summary',
+      points: ['Point 1'],
+      sourceLabel: 'Council note',
+      lastReviewed: '2026-12-22',
+      isPublished: true,
+    };
+    const created = await api.createGuidance(guidePayload);
+    expect(created.id).toBe('g-1');
+
+    await api.updateGuidance('g-1', { ...guidePayload, isPublished: false });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      5,
+      '/api/v1/council/guidance/g-1',
+      expect.objectContaining({ method: 'PATCH' }),
+    );
+
+    await expect(api.deleteGuidance('g-1')).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      6,
+      '/api/v1/council/guidance/g-1',
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+  });
 });

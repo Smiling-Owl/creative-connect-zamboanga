@@ -1,6 +1,18 @@
 # Progress Tracker
 
-Last updated: 2026-12-21.
+Last updated: 2026-12-22.
+
+## Milestones 3C & 3D: RA 10173 Privacy, Guidance CMS, Exception E2E, & OpenAPI Typegen CI — 2026-12-22 (`feature/milestone-3cd`)
+
+- **Milestone 3C (RA 10173 DSAR Export, Audited Withdrawal Anonymization, & Postgres Council Guidance CMS)**:
+  - Added migration `0005_privacy_and_guidance.sql` (`anonymized_at` on `creative_records`, relaxed `creative_records_followup_check` when anonymized, `'guidance'` added to `audit_events_entity_type_check`, `guidance_items` table + 8 seeded cards).
+  - Added `GET /api/v1/records/me/export` (`CreativeDataExportDto` excluding `internalNotes` and council-only audit events, logging `data_export_requested`) and `C02` JSON download UI.
+  - Added `POST /api/v1/council/records/{id}/anonymize` (requires `withdrawal` case, scrubs PII, resolves open withdrawal cases, deletes uploads, revokes creative sessions & scrubs user account, logs `record_anonymized`) and `M02` danger panel.
+  - Updated `GET /api/v1/public/guidance` to query `guidance_items`, added Council CMS routes (`GET/POST/PATCH/DELETE /api/v1/council/guidance`), and built `CouncilGuidanceView.svelte` (`/council/guidance`).
+- **Milestone 3D (Exception-Path E2E & Automated OpenAPI TypeScript Typegen CI)**:
+  - Added `apps/api/src/bin/dump_openapi.rs` and `ApiDoc` coverage unit test in `apps/api/src/routes/mod.rs`.
+  - Updated `.github/workflows/check.yml` and `.github/workflows/ci.yml` to run `dump_openapi` -> `openapi-typescript` -> `svelte-check` on CI.
+  - Added `apps/web/e2e/exceptions.spec.ts` covering decline -> human review -> reopen, duplicate linking, capacity-1 lock + cancellation cascade, staff invite -> remote session revocation, DSAR + anonymization + Guidance CMS publish/unpublish, and keyboard navigation.
 
 ## Milestone 3A: Staff & Site Admin, Recovery, Takedown, & Packaging CI — 2026-12-21 (`feature/milestone-3`)
 
