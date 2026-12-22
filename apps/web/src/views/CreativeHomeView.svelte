@@ -11,6 +11,8 @@
   import { intakeDraft } from '../lib/intakeDraft.svelte';
   import type { RoutePath } from '../lib/router.svelte';
   import Badge, { type BadgeTone } from '../components/Badge.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
+  import LoadingSkeleton from '../components/LoadingSkeleton.svelte';
   import Notice from '../components/Notice.svelte';
   import NotificationList from '../components/NotificationList.svelte';
 
@@ -170,8 +172,8 @@
   </header>
 
   {#if loading}
-    <div class="public-card" role="status" aria-live="polite">
-      <p class="muted">Loading your creative record…</p>
+    <div class="public-card">
+      <LoadingSkeleton lines={4} label="Loading your creative record…" />
     </div>
   {:else if errorMessage}
     <Notice tone="danger" role="alert" title="Could not load your home status">
@@ -311,7 +313,10 @@
     <section class="public-card" aria-labelledby="timeline-heading">
       <h2 id="timeline-heading">Status timeline</h2>
       {#if (home?.history ?? []).length === 0}
-        <p class="muted">No timeline entries recorded yet.</p>
+        <EmptyState
+          title="No timeline entries recorded yet."
+          body="Status changes and council review notes will appear here once your application is processed."
+        />
       {:else}
         <ul class="record-list">
           {#each home?.history ?? [] as ev (ev.id)}
@@ -359,5 +364,50 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
+  }
+
+  .detail-list {
+    margin: 0;
+    display: grid;
+    gap: 0;
+  }
+
+  .detail-list dt {
+    padding-top: var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-ink-muted);
+  }
+
+  .detail-list dd {
+    margin: 0;
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--color-divider);
+    overflow-wrap: anywhere;
+  }
+
+  .detail-list dd:last-of-type {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  @media (min-width: 640px) {
+    .detail-list {
+      grid-template-columns: 12rem minmax(0, 1fr);
+      align-items: baseline;
+    }
+
+    .detail-list dt {
+      padding: var(--space-2) var(--space-3) var(--space-2) 0;
+      border-bottom: 1px solid var(--color-divider);
+    }
+
+    .detail-list dt:last-of-type {
+      border-bottom: 0;
+    }
+
+    .detail-list dd {
+      padding: var(--space-2) 0;
+    }
   }
 </style>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, ApiClientError, type PublicCreativeProfile } from '../lib/api';
   import type { RoutePath } from '../lib/router.svelte';
+  import LoadingSkeleton from '../components/LoadingSkeleton.svelte';
   import Notice from '../components/Notice.svelte';
   import PublicProfileCard from '../components/PublicProfileCard.svelte';
 
@@ -60,9 +61,7 @@
   </div>
 
   {#if loading}
-    <div class="public-card" role="status" aria-live="polite">
-      <p class="muted">Loading public creative profile…</p>
-    </div>
+    <LoadingSkeleton lines={4} label="Loading public creative profile…" />
   {:else if notFound}
     <Notice tone="warning" title="Profile not available in the public directory">
       <p>

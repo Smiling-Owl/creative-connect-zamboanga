@@ -2,6 +2,8 @@
   import { onMount } from 'svelte';
   import { api, ApiClientError, type JobSummaryDto } from '../lib/api';
   import Badge, { type BadgeTone } from './Badge.svelte';
+  import EmptyState from './EmptyState.svelte';
+  import LoadingSkeleton from './LoadingSkeleton.svelte';
   import Notice from './Notice.svelte';
 
   let jobs = $state<JobSummaryDto[]>([]);
@@ -76,15 +78,26 @@
         Background delivery queue status (summary metadata only — no recipient PII displayed).
       </p>
     </div>
-    <button type="button" class="btn btn-secondary" disabled={loading} onclick={() => void loadJobs()}>
+    <button
+      type="button"
+      class="btn btn-secondary"
+      disabled={loading}
+      onclick={() => void loadJobs()}
+    >
       {loading ? 'Refreshing…' : 'Refresh jobs'}
     </button>
   </div>
 
-  <div class="jobs-counts">
-    <Badge label={`Queued: ${queuedCount}`} tone={queuedCount > 0 ? 'warning' : 'neutral'} />
-    <Badge label={`Succeeded: ${succeededCount}`} tone="success" />
-    <Badge label={`Dead-letter: ${deadLetterCount}`} tone={deadLetterCount > 0 ? 'danger' : 'neutral'} />
+  <div class="jobs-counts" role="group" aria-label="Job queue summary counts">
+    <span class="job-pill" data-tone={queuedCount > 0 ? 'warning' : 'neutral'}>
+      Queued: <strong>{queuedCount}</strong>
+    </span>
+    <span class="job-pill" data-tone="success">
+      Succeeded: <strong>{succeededCount}</strong>
+    </span>
+    <span class="job-pill" data-tone={deadLetterCount > 0 ? 'danger' : 'neutral'}>
+      Dead-letter: <strong>{deadLetterCount}</strong>
+    </span>
   </div>
 
   {#if errorMessage}
@@ -92,25 +105,28 @@
       <p>{errorMessage}</p>
     </Notice>
   {:else if loading && jobs.length === 0}
-    <p class="muted" role="status" aria-live="polite">Loading outbound jobs…</p>
+    <LoadingSkeleton lines={3} label="Loading outbound jobs…" />
   {:else if latestJobs.length === 0}
-    <p class="muted">No outbound notification jobs queued yet.</p>
+    <EmptyState
+      title="No outbound notification jobs queued yet."
+      body="Simulated delivery jobs appear here when the council issues referrals, updates, or staff invites."
+    />
   {:else}
-    <ul class="record-list">
+    <ul class="record-list job-list">
       {#each latestJobs as { job, tone } (job.id)}
-        <li>
+        <li class="job-row">
           <div class="job-row-head">
             <strong>#{job.id} · {formatKind(job.kind)}</strong>
             <Badge label={job.state.replace(/_/g, ' ')} {tone} />
           </div>
-          <p class="muted">
+          <p class="muted job-meta">
             Attempts: {job.attempts}/{job.maxAttempts} · Created: {formatTimestamp(job.createdAt)}
             {#if job.completedAt}
               · Completed: {formatTimestamp(job.completedAt)}
             {/if}
           </p>
           {#if job.lastError}
-            <p class="muted">Last error: {job.lastError}</p>
+            <p class="job-error">Last error: {job.lastError}</p>
           {/if}
         </li>
       {/each}
@@ -133,9 +149,64 @@
     gap: var(--space-2);
   }
 
+  .jobs-head h2 {
+    margin: 0 0 var(--space-1);
+  }
+
+  .jobs-head p {
+    margin: 0;
+  }
+
   .jobs-counts {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-muted);
+  }
+
+  .job-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-3);
+    border-radius: 999px;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+    background: var(--tone-neutral-bg);
+    color: var(--tone-neutral-ink);
+  }
+
+  .job-pill[data-tone='success'] {
+    background: var(--tone-success-bg);
+    color: var(--tone-success-ink);
+  }
+
+  .job-pill[data-tone='warning'] {
+    background: var(--tone-warning-bg);
+    color: var(--tone-warning-ink);
+  }
+
+  .job-pill[data-tone='danger'] {
+    background: var(--tone-danger-bg);
+    color: var(--tone-danger-ink);
+  }
+
+  .job-row {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .job-meta {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .job-error {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--tone-danger-ink);
   }
 </style>

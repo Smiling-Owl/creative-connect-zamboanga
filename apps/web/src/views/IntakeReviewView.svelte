@@ -232,7 +232,7 @@
       </span>
     </label>
 
-    <section aria-labelledby="public-preview-heading">
+    <section class="preview-frame" aria-labelledby="public-preview-heading">
       <h3 id="public-preview-heading">Public directory preview</h3>
       <p class="muted">
         {#if intakeDraft.data.optedIn}
@@ -260,6 +260,17 @@
 </section>
 
 <style>
+  .intake-layout {
+    display: grid;
+    gap: var(--space-5);
+    max-width: var(--reading-max);
+  }
+
+  .readback-group {
+    display: grid;
+    gap: var(--space-3);
+  }
+
   .readback-head {
     display: flex;
     flex-wrap: wrap;
@@ -268,9 +279,96 @@
     gap: var(--space-2);
   }
 
+  .readback-head h2 {
+    margin: 0;
+  }
+
+  .compact-readback {
+    margin: 0;
+    display: grid;
+    gap: 0;
+  }
+
+  .compact-readback dt {
+    padding-top: var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-ink-muted);
+  }
+
+  .compact-readback dd {
+    margin: 0;
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--color-divider);
+    overflow-wrap: anywhere;
+  }
+
+  .compact-readback dd:last-of-type {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  @media (min-width: 640px) {
+    .compact-readback {
+      grid-template-columns: 12rem minmax(0, 1fr);
+      align-items: baseline;
+    }
+
+    .compact-readback dt {
+      padding: var(--space-2) var(--space-3) var(--space-2) 0;
+      border-bottom: 1px solid var(--color-divider);
+    }
+
+    .compact-readback dt:last-of-type {
+      border-bottom: 0;
+    }
+
+    .compact-readback dd {
+      padding: var(--space-2) 0;
+    }
+  }
+
   .review-choices {
     display: grid;
     gap: var(--space-4);
+  }
+
+  .review-choices :global(.check-field) {
+    min-height: var(--tap-min);
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--color-divider);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    cursor: pointer;
+  }
+
+  .review-choices :global(.check-field:hover) {
+    background: var(--color-surface-muted);
+  }
+
+  .review-choices :global(.check-field input) {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 2px 0 0;
+    accent-color: var(--color-accent);
+  }
+
+  .preview-frame {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-muted);
+    border: 1px solid var(--color-divider);
+  }
+
+  .preview-frame h3,
+  .preview-frame > p {
+    margin: 0;
   }
 
   .error-summary-list {

@@ -3,6 +3,8 @@
   import { api, ApiClientError, type PublicOpportunity } from '../lib/api';
   import type { RoutePath } from '../lib/router.svelte';
   import Badge, { type BadgeTone } from '../components/Badge.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
+  import LoadingSkeleton from '../components/LoadingSkeleton.svelte';
   import Notice from '../components/Notice.svelte';
 
   interface Props {
@@ -105,22 +107,17 @@
     {/if}
   </p>
 
-  {#if !loading && filtered.length === 0}
-    <div class="public-card">
-      <h2>No opportunities found</h2>
-      <p class="muted">
-        {statusFilter === 'all'
-          ? 'No published opportunities are available in PostgreSQL yet.'
-          : 'No opportunities match the selected status filter.'}
-      </p>
-      {#if statusFilter !== 'all'}
-        <div class="action-row">
-          <button type="button" class="btn btn-secondary" onclick={() => (statusFilter = 'all')}>
-            Show all statuses
-          </button>
-        </div>
-      {/if}
-    </div>
+  {#if loading}
+    <LoadingSkeleton lines={4} label="Loading opportunities…" />
+  {:else if filtered.length === 0}
+    <EmptyState
+      title="No opportunities found"
+      body={statusFilter === 'all'
+        ? 'No published opportunities are available in PostgreSQL yet.'
+        : 'No opportunities match the selected status filter.'}
+      actionLabel={statusFilter !== 'all' ? 'Show all statuses' : undefined}
+      onAction={statusFilter !== 'all' ? () => (statusFilter = 'all') : undefined}
+    />
   {:else if filtered.length > 0}
     <ul class="card-list">
       {#each filtered as { opp, badge } (opp.id)}

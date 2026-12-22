@@ -3,6 +3,8 @@
   import { api, ApiClientError, type GuidanceResponse } from '../lib/api';
   import { normalizePath, type RoutePath } from '../lib/router.svelte';
   import Badge from '../components/Badge.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
+  import LoadingSkeleton from '../components/LoadingSkeleton.svelte';
   import Notice from '../components/Notice.svelte';
 
   interface Props {
@@ -111,15 +113,15 @@
     {/if}
   </p>
 
-  {#if !loading && filteredItems.length === 0 && !errorMessage}
-    <div class="public-card">
-      <h2>No guidance notes match this topic</h2>
-      <div class="action-row">
-        <button type="button" class="btn btn-secondary" onclick={() => (selectedTopic = 'all')}>
-          Show all topics
-        </button>
-      </div>
-    </div>
+  {#if loading}
+    <LoadingSkeleton lines={4} label="Loading guidance cards…" />
+  {:else if filteredItems.length === 0 && !errorMessage}
+    <EmptyState
+      title="No guidance notes match this topic"
+      body="Select another topic or show all guidance notes."
+      actionLabel="Show all topics"
+      onAction={() => (selectedTopic = 'all')}
+    />
   {:else if filteredItems.length > 0}
     <ul class="card-list">
       {#each filteredItems as entry (entry.item.id)}

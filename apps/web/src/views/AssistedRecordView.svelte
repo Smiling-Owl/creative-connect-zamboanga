@@ -12,6 +12,8 @@
   import { createEmptyEvidence, parseCommaList } from '../lib/intakeDraft.svelte';
   import type { RoutePath } from '../lib/router.svelte';
   import Badge from '../components/Badge.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
+  import LoadingSkeleton from '../components/LoadingSkeleton.svelte';
   import Notice from '../components/Notice.svelte';
 
   interface Props {
@@ -265,8 +267,8 @@
   </div>
 
   {#if loading}
-    <div class="public-card" role="status" aria-live="polite">
-      <p class="muted">Loading assisted record…</p>
+    <div class="public-card">
+      <LoadingSkeleton lines={4} label="Loading assisted record…" />
     </div>
   {:else if loadError}
     <Notice tone="danger" role="alert" title="Could not open assisted record">
@@ -508,7 +510,10 @@
     <section class="public-card" aria-labelledby="f02-history-heading">
       <h2 id="f02-history-heading">Audit timeline</h2>
       {#if detail.history.length === 0}
-        <p class="muted">No audit events recorded yet.</p>
+        <EmptyState
+          title="No audit events recorded yet."
+          body="Follow-up notes, consented updates, and claim token actions will appear here."
+        />
       {:else}
         <ul class="record-list">
           {#each detail.history as ev (ev.id)}
@@ -543,7 +548,34 @@
   .evidence-group {
     display: grid;
     gap: var(--space-3);
-    padding-top: var(--space-3);
+    margin: 0;
+    padding: var(--space-4) 0 0;
+    border: 0;
     border-top: 1px solid var(--color-divider);
+  }
+
+  .relay-form {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .relay-form :global(.check-field) {
+    min-height: var(--tap-min);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-divider);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    cursor: pointer;
+  }
+
+  .relay-form :global(.check-field input) {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--color-accent);
   }
 </style>

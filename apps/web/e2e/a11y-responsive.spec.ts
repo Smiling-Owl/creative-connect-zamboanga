@@ -76,4 +76,31 @@ test.describe('Accessibility and responsive overflow checks', () => {
       }
     }
   });
+
+  test('Mobile menu Escape closes and restores focus, and 200% CSS zoom causes no overflow', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto('/');
+
+    const menuToggle = page.locator('header.site-header button.menu-toggle');
+    await expect(menuToggle).toBeVisible();
+    await menuToggle.click();
+    await expect(menuToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#primary-nav')).toHaveClass(/is-open/);
+
+    await page.keyboard.press('Escape');
+    await expect(menuToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(menuToggle).toBeFocused();
+
+    // 200% text-size zoom approximation at desktop width
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+    const zoomOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    );
+    expect(zoomOverflow).toBe(false);
+  });
 });

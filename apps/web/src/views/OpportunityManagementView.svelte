@@ -8,6 +8,8 @@
   } from '../lib/api';
   import type { RoutePath } from '../lib/router.svelte';
   import Badge, { type BadgeTone } from '../components/Badge.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
+  import LoadingSkeleton from '../components/LoadingSkeleton.svelte';
   import Notice from '../components/Notice.svelte';
 
   interface Props {
@@ -157,19 +159,23 @@
     </Notice>
   {/if}
 
-  <p class="muted" role="status" aria-live="polite">
-    {#if loading}
-      Loading opportunities…
-    {:else}
+  {#if loading}
+    <div class="public-card">
+      <LoadingSkeleton lines={4} label="Loading opportunities…" />
+    </div>
+  {:else}
+    <p class="muted" role="status" aria-live="polite">
       Showing {oppEntries.length} {oppEntries.length === 1 ? 'opportunity' : 'opportunities'}.
-    {/if}
-  </p>
+    </p>
+  {/if}
 
   {#if !loading && oppEntries.length === 0}
-    <div class="public-card">
-      <h2>No opportunities yet</h2>
-      <p class="muted">Create your first draft opportunity to start accepting creative interest and referrals.</p>
-    </div>
+    <EmptyState
+      title="No opportunities yet"
+      body="Create your first draft opportunity to start accepting creative interest and referrals."
+      actionLabel="Create opportunity"
+      onAction={() => onNavigate('/council/opportunities/new')}
+    />
   {:else if oppEntries.length > 0}
     <ul class="card-list">
       {#each oppEntries as { opp, badge } (opp.id)}

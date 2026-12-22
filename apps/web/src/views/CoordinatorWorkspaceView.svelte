@@ -7,6 +7,8 @@
   import { offlineQueue, type QueueItemStatus } from '../lib/offlineQueue.svelte';
   import type { RoutePath } from '../lib/router.svelte';
   import Badge, { type BadgeTone } from '../components/Badge.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
+  import LoadingSkeleton from '../components/LoadingSkeleton.svelte';
   import Notice from '../components/Notice.svelte';
   import NotificationList from '../components/NotificationList.svelte';
 
@@ -217,7 +219,10 @@
     </div>
 
     {#if queueEntries.length === 0}
-      <p class="muted">No items queued on this device.</p>
+      <EmptyState
+        title="No items queued on this device."
+        body="Submissions created while offline are encrypted locally and appear here until synced."
+      />
     {:else}
       <div class="queue-list">
         {#each queueEntries as { item, badge, diffRows } (item.id)}
@@ -356,16 +361,19 @@
       </Notice>
     {/if}
 
-    <p class="muted" role="status" aria-live="polite">
-      {#if loading}
-        Loading assigned records…
-      {:else}
+    {#if loading}
+      <LoadingSkeleton lines={3} label="Loading assigned records…" />
+    {:else}
+      <p class="muted" role="status" aria-live="polite">
         Showing {recordEntries.length} {recordEntries.length === 1 ? 'assigned record' : 'assigned records'}.
-      {/if}
-    </p>
+      </p>
+    {/if}
 
     {#if !loading && recordEntries.length === 0}
-      <p class="muted">No assigned records found for this site.</p>
+      <EmptyState
+        title="No assigned records found for this site."
+        body="Try clearing your search or status filter, or start a new assisted intake."
+      />
     {:else if recordEntries.length > 0}
       <ul class="coordinator-record-list">
         {#each recordEntries as { rec, badge } (rec.id)}
@@ -388,3 +396,70 @@
 
   <NotificationList {onNavigate} />
 </section>
+
+<style>
+  .queue-item {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .queue-title h3,
+  .queue-title p {
+    margin: 0;
+  }
+
+  .conflict-diff {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--tone-danger-bg);
+    border: 1px solid var(--color-border-soft);
+  }
+
+  .conflict-diff > p {
+    margin: 0;
+  }
+
+  .conflict-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    border: 1px solid var(--color-divider);
+  }
+
+  .conflict-row > strong {
+    font-size: var(--text-sm);
+    color: var(--color-ink);
+  }
+
+  .conflict-row > div {
+    min-width: 0;
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .conflict-row > div > span {
+    font-size: var(--text-eyebrow);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--color-ink-muted);
+  }
+
+  .conflict-row > div > p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  @media (min-width: 640px) {
+    .conflict-row {
+      grid-template-columns: 9rem minmax(0, 1fr) minmax(0, 1fr);
+      align-items: start;
+      gap: var(--space-3);
+    }
+  }
+</style>

@@ -5,6 +5,8 @@
   import Badge, { type BadgeTone } from '../components/Badge.svelte';
   import CouncilJobsPanel from '../components/CouncilJobsPanel.svelte';
   import CouncilOverviewPanel from '../components/CouncilOverviewPanel.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
+  import LoadingSkeleton from '../components/LoadingSkeleton.svelte';
   import Notice from '../components/Notice.svelte';
   import NotificationList from '../components/NotificationList.svelte';
 
@@ -107,11 +109,11 @@
 
   <CouncilOverviewPanel />
 
-  <div class="action-row" role="group" aria-label="Filter review queue">
+  <div class="queue-filter-bar" role="group" aria-label="Filter review queue">
     {#each filters as f (f.id)}
       <button
         type="button"
-        class="btn btn-secondary"
+        class={['filter-pill', activeFilter === f.id && 'is-active']}
         aria-pressed={activeFilter === f.id}
         onclick={() => selectFilter(f.id)}
       >
@@ -141,19 +143,28 @@
     </Notice>
   {/if}
 
-  <p class="muted" role="status" aria-live="polite">
-    {#if loading}
-      Loading council queue…
-    {:else}
+  {#if loading}
+    <div class="public-card">
+      <LoadingSkeleton lines={4} label="Loading council queue…" />
+    </div>
+  {:else}
+    <p class="muted" role="status" aria-live="polite">
       Showing {queueEntries.length} {queueEntries.length === 1 ? 'record' : 'records'} in queue.
-    {/if}
-  </p>
+    </p>
+  {/if}
 
   {#if !loading && queueEntries.length === 0}
-    <div class="public-card">
-      <h2>No records match this filter</h2>
-      <p class="muted">Try another queue filter or clear the search query.</p>
-    </div>
+    <EmptyState
+      title="No records match this filter"
+      body="Try another queue filter or clear the search query."
+      actionLabel={activeFilter !== 'all' || searchQuery ? 'Show all records' : undefined}
+      onAction={activeFilter !== 'all' || searchQuery
+        ? () => {
+            searchQuery = '';
+            selectFilter('all');
+          }
+        : undefined}
+    />
   {:else if queueEntries.length > 0}
     <ul class="card-list">
       {#each queueEntries as { item, badge } (item.record.id)}
@@ -214,6 +225,41 @@
 </section>
 
 <style>
+  .queue-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    border-radius: var(--radius-lg);
+    background: var(--color-track);
+  }
+
+  .filter-pill {
+    min-height: var(--tap-min);
+    padding: 0 var(--space-3);
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-ink-muted);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .filter-pill:hover {
+    color: var(--color-ink);
+    background: var(--color-surface-muted);
+  }
+
+  .filter-pill.is-active {
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-weight: 700;
+    border-color: var(--color-border-soft);
+    box-shadow: var(--shadow-card);
+  }
+
   .queue-card {
     display: grid;
     gap: var(--space-3);

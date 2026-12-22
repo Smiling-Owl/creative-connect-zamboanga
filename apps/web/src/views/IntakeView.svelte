@@ -77,8 +77,8 @@
   }
 
   const steps: { num: IntakeStep; label: string }[] = [
-    { num: 1, label: '1. Identity & follow-up' },
-    { num: 2, label: '2. Practice & skills' },
+    { num: 1, label: '1. Identity' },
+    { num: 2, label: '2. Creative practice' },
     { num: 3, label: '3. Work evidence' },
   ];
 
@@ -148,11 +148,18 @@
         <li>
           <button
             type="button"
-            class={['step-button', intakeDraft.data.step === item.num && 'is-current']}
+            class={[
+              'step-button',
+              intakeDraft.data.step === item.num && 'is-current',
+              intakeDraft.data.step > item.num && 'is-complete',
+            ]}
             aria-current={intakeDraft.data.step === item.num ? 'step' : undefined}
             onclick={() => jumpToStep(item.num)}
           >
-            {item.label}
+            <span class="step-dot" aria-hidden="true">
+              {intakeDraft.data.step > item.num ? '✓' : item.num}
+            </span>
+            <span>{item.label.replace(/^\d+\.\s*/, '')}</span>
           </button>
         </li>
       {/each}
@@ -519,9 +526,143 @@
 </section>
 
 <style>
+  .intake-layout {
+    display: grid;
+    gap: var(--space-5);
+    max-width: var(--reading-max);
+  }
+
+  .intake-stepper ol {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-2);
+    list-style: none;
+    border-radius: var(--radius-lg);
+    background: var(--color-track);
+  }
+
+  .intake-stepper li {
+    min-width: 0;
+  }
+
+  .step-button {
+    width: 100%;
+    min-height: var(--tap-min);
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-ink-muted);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .step-button:hover {
+    color: var(--color-ink);
+    background: var(--color-surface-muted);
+  }
+
+  .step-button.is-current {
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-weight: 700;
+    box-shadow: var(--shadow-card);
+  }
+
+  .step-button.is-complete {
+    color: var(--tone-success-ink);
+  }
+
+  .step-dot {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--color-divider);
+    color: var(--color-ink);
+    font-size: var(--text-eyebrow);
+    font-weight: 700;
+  }
+
+  .step-button.is-current .step-dot {
+    background: var(--area);
+    color: var(--color-ink);
+  }
+
+  .step-button.is-complete .step-dot {
+    background: var(--tone-success-bg);
+    color: var(--tone-success-ink);
+  }
+
+  @media (min-width: 640px) {
+    .intake-stepper ol {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-radius: 999px;
+    }
+
+    .step-button {
+      justify-content: center;
+      text-align: center;
+    }
+  }
+
   .intake-form {
     display: grid;
     gap: var(--space-4);
+  }
+
+  .intake-fieldset {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-3) 0 0;
+    border: 0;
+    border-top: 1px solid var(--color-divider);
+  }
+
+  .intake-fieldset legend {
+    font-weight: 700;
+    padding: 0;
+    margin-bottom: var(--space-1);
+  }
+
+  .intake-form :global(.choice-row),
+  .intake-form :global(.check-field) {
+    min-height: var(--tap-min);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-divider);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    cursor: pointer;
+  }
+
+  .intake-form :global(.choice-row:hover),
+  .intake-form :global(.check-field:hover) {
+    background: var(--color-surface-muted);
+  }
+
+  .intake-form :global(.choice-row input),
+  .intake-form :global(.check-field input) {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--color-accent);
   }
 
   .field-error {
@@ -543,7 +684,9 @@
   .evidence-group {
     display: grid;
     gap: var(--space-3);
-    padding-top: var(--space-3);
+    margin: 0;
+    padding: var(--space-4) 0 0;
+    border: 0;
     border-top: 1px solid var(--color-divider);
   }
 
@@ -555,6 +698,11 @@
     gap: var(--space-2);
   }
 
+  .evidence-group-head legend {
+    font-weight: 700;
+    padding: 0;
+  }
+
   .intake-nav-row {
     border-top: 1px solid var(--color-divider);
     padding-top: var(--space-4);
@@ -562,10 +710,10 @@
 
   .upload-box {
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-3);
     padding: var(--space-4);
     border: 1px solid var(--color-divider);
-    border-radius: var(--radius);
+    border-radius: var(--radius-md);
     background: var(--color-surface-muted);
   }
 

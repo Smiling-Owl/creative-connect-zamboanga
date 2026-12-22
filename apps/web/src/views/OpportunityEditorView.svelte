@@ -7,6 +7,7 @@
     type PublicOpportunity,
   } from '../lib/api';
   import type { RoutePath } from '../lib/router.svelte';
+  import LoadingSkeleton from '../components/LoadingSkeleton.svelte';
   import Notice from '../components/Notice.svelte';
   import OpportunityDetail from '../components/OpportunityDetail.svelte';
 
@@ -183,8 +184,8 @@
   {/if}
 
   {#if loading}
-    <div class="public-card" role="status" aria-live="polite">
-      <p class="muted">Loading opportunity details…</p>
+    <div class="public-card">
+      <LoadingSkeleton lines={6} label="Loading opportunity details…" />
     </div>
   {:else}
     <form class="public-card editor-form" novalidate onsubmit={handleSubmit}>
