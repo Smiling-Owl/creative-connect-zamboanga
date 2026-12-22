@@ -624,3 +624,27 @@ async fn get_public_guidance(
         items,
     }))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn openapi_spec_registers_all_milestone_routes() {
+        let doc = ApiDoc::openapi();
+        let paths = &doc.paths.paths;
+        assert!(paths.len() >= 40, "expected >= 40 OpenAPI paths");
+        for required in [
+            "/api/v1/records/me/export",
+            "/api/v1/council/records/{id}/anonymize",
+            "/api/v1/council/guidance",
+            "/api/v1/council/sites",
+            "/api/v1/council/uploads/{id}/takedown",
+        ] {
+            assert!(
+                paths.contains_key(required),
+                "missing OpenAPI path {required}"
+            );
+        }
+    }
+}
