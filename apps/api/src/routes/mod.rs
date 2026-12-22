@@ -3,6 +3,7 @@ pub mod auth;
 pub mod coordinator;
 pub mod council;
 pub mod exports;
+pub mod guidance;
 pub mod opportunities;
 pub mod overview;
 pub mod records;
@@ -21,7 +22,7 @@ use uuid::Uuid;
 
 use crate::auth::AuthUser;
 use crate::domain::guidance::{
-    guidance_response, GuidanceItem, GuidanceResponse, GuidanceTopicEntry,
+    guidance_topics, GuidanceItem, GuidanceResponse, GuidanceTopicEntry, GUIDANCE_DISCLAIMER,
 };
 use crate::domain::policy::Role;
 use crate::domain::records::EvidenceItem;
@@ -43,10 +44,11 @@ use crate::routes::coordinator::{
     CoordinatorRecordResponse,
 };
 use crate::routes::council::{
-    ApproveRecordPayload, CouncilNotesPayload, CouncilQueueItem, CouncilRecordDetail,
-    CouncilRecordResponse, JobSummaryDto, LinkedRecordHistory, PublicReviewPayload, ReasonPayload,
-    ResolveCasePayload, ResolveDuplicatePayload,
+    AnonymizeRecordResponse, ApproveRecordPayload, CouncilNotesPayload, CouncilQueueItem,
+    CouncilRecordDetail, CouncilRecordResponse, JobSummaryDto, LinkedRecordHistory,
+    PublicReviewPayload, ReasonPayload, ResolveCasePayload, ResolveDuplicatePayload,
 };
+use crate::routes::guidance::{CouncilGuidanceItem, GuidancePayload};
 use crate::routes::opportunities::{
     CancelOpportunityPayload, CouncilOpportunityDto, OpportunityPayload,
 };
@@ -56,8 +58,8 @@ use crate::routes::overview::{
     RecordsByStatusSummary, ReferralFunnelSummary, ReferralsCurrentSummary, SiteCoverageItem,
 };
 use crate::routes::records::{
-    AuditEventDto, CaseDto, CreateCasePayload, CreativeHomeResponse, CreativeRecordDetail,
-    IntakePayload, UpdateRecordPayload, VisibilityPayload,
+    AuditEventDto, CaseDto, CreateCasePayload, CreativeDataExportDto, CreativeHomeResponse,
+    CreativeRecordDetail, ExportAccountDto, IntakePayload, UpdateRecordPayload, VisibilityPayload,
 };
 use crate::routes::referrals::{
     ConfirmReferralPayload, InviteCreativePayload, OpportunityReferralsResponse,
@@ -100,6 +102,7 @@ pub struct AppState {
         auth::confirm_password_reset,
         records::create_record,
         records::get_my_record,
+        records::export_my_data,
         records::get_record,
         records::update_record,
         records::set_visibility,
@@ -118,6 +121,7 @@ pub struct AppState {
         council::decline_record,
         council::review_public_content,
         council::resolve_duplicate,
+        council::anonymize_record,
         council::resolve_case,
         council::list_jobs,
         opportunities::list_opportunities,
@@ -152,7 +156,11 @@ pub struct AppState {
         admin::list_staff,
         admin::invite_staff,
         admin::update_staff,
-        admin::revoke_staff_sessions
+        admin::revoke_staff_sessions,
+        guidance::list_council_guidance,
+        guidance::create_guidance,
+        guidance::update_guidance,
+        guidance::delete_guidance
     ),
     components(schemas(
         HealthResponse,
@@ -179,6 +187,8 @@ pub struct AppState {
         VisibilityPayload,
         CreateCasePayload,
         CreativeRecordDetail,
+        ExportAccountDto,
+        CreativeDataExportDto,
         AuditEventDto,
         CaseDto,
         CreativeHomeResponse,
@@ -196,6 +206,9 @@ pub struct AppState {
         PublicReviewPayload,
         ResolveDuplicatePayload,
         ResolveCasePayload,
+        AnonymizeRecordResponse,
+        CouncilGuidanceItem,
+        GuidancePayload,
         CouncilOpportunityDto,
         OpportunityPayload,
         CancelOpportunityPayload,
@@ -274,6 +287,7 @@ pub fn router(state: AppState) -> Router {
         .merge(uploads::router())
         .merge(exports::router())
         .merge(admin::router())
+        .merge(guidance::router())
         .layer(middleware::from_fn(security_headers_middleware))
         .with_state(state)
 }
@@ -554,13 +568,59 @@ async fn get_public_opportunity(
     Ok(Json(row.into_public_opportunity()))
 }
 
+#[derive(sqlx::FromRow)]
+struct PublicGuidanceRow {
+    slug: String,
+    topic: String,
+    title: String,
+    summary: String,
+    points: Value,
+    source_label: String,
+    last_reviewed: String,
+    next_step_label: Option<String>,
+    next_step_path: Option<String>,
+}
+
 #[utoipa::path(
     get,
     path = "/api/v1/public/guidance",
     responses(
-        (status = 200, description = "Prepared demo guidance cards pending council review", body = GuidanceResponse)
+        (status = 200, description = "Published guidance cards pending council review", body = GuidanceResponse)
     )
 )]
-async fn get_public_guidance() -> Json<GuidanceResponse> {
-    Json(guidance_response())
+async fn get_public_guidance(
+    State(state): State<AppState>,
+) -> Result<Json<GuidanceResponse>, ApiError> {
+    let rows = sqlx::query_as::<_, PublicGuidanceRow>(
+        r#"
+        SELECT slug, topic, title, summary, points, source_label,
+               last_reviewed, next_step_label, next_step_path
+        FROM guidance_items
+        WHERE is_published = true
+        ORDER BY sort_order ASC, created_at ASC
+        "#,
+    )
+    .fetch_all(&state.pool)
+    .await?;
+
+    let items = rows
+        .into_iter()
+        .map(|row| GuidanceItem {
+            id: row.slug,
+            topic: row.topic,
+            title: row.title,
+            summary: row.summary,
+            points: serde_json::from_value(row.points).unwrap_or_default(),
+            source_label: row.source_label,
+            last_reviewed: row.last_reviewed,
+            next_step_label: row.next_step_label,
+            next_step_path: row.next_step_path,
+        })
+        .collect();
+
+    Ok(Json(GuidanceResponse {
+        disclaimer: GUIDANCE_DISCLAIMER,
+        topics: guidance_topics(),
+        items,
+    }))
 }

@@ -19,6 +19,7 @@
   import AssistedRecordView from './views/AssistedRecordView.svelte';
   import CoordinatorWorkspaceView from './views/CoordinatorWorkspaceView.svelte';
   import CouncilAdminView from './views/CouncilAdminView.svelte';
+  import CouncilGuidanceView from './views/CouncilGuidanceView.svelte';
   import CouncilQueueView from './views/CouncilQueueView.svelte';
   import CouncilRecordView from './views/CouncilRecordView.svelte';
   import CreativeHomeView from './views/CreativeHomeView.svelte';
@@ -67,6 +68,7 @@
         return [
           { path: '/council', label: 'Review queue' },
           { path: '/council/opportunities', label: 'Opportunities' },
+          { path: '/council/guidance', label: 'Guidance CMS' },
           { path: '/council/admin', label: 'Sites & staff' },
           { path: '/directory', label: 'Directory' },
           { path: '/access', label: 'Account' },
@@ -276,6 +278,8 @@
       <CouncilQueueView onNavigate={go} />
     {:else if currentMatch.name === '/council/admin'}
       <CouncilAdminView onNavigate={go} />
+    {:else if currentMatch.name === '/council/guidance'}
+      <CouncilGuidanceView onNavigate={go} />
     {:else if currentMatch.name === '/council/applications/:id' && currentMatch.params.id}
       <CouncilRecordView recordId={currentMatch.params.id} onNavigate={go} />
     {:else if currentMatch.name === '/council/opportunities'}

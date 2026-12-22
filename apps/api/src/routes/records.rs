@@ -16,12 +16,15 @@ use crate::domain::records::{
     is_listed, public_content_fingerprint, validate_intake, EvidenceItem, IntakeInput,
 };
 use crate::error::ApiError;
+use crate::routes::referrals::{ReferralDto, ReferralJoinRow, REFERRAL_SELECT};
+use crate::routes::uploads::{UploadDto, UploadRow};
 use crate::routes::AppState;
 
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/v1/records", post(create_record))
         .route("/api/v1/records/me", get(get_my_record))
+        .route("/api/v1/records/me/export", get(export_my_data))
         .route("/api/v1/records/{id}", get(get_record).patch(update_record))
         .route("/api/v1/records/{id}/visibility", patch(set_visibility))
         .route("/api/v1/records/{id}/cases", post(create_case))
@@ -115,8 +118,32 @@ pub struct CreativeRecordDetail {
     pub opted_in: bool,
     pub public_review_state: String,
     pub is_listed: bool,
+    pub anonymized_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportAccountDto {
+    pub id: Uuid,
+    pub email: Option<String>,
+    pub display_name: String,
+    pub role: String,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct CreativeDataExportDto {
+    pub exported_at: DateTime<Utc>,
+    pub notice: String,
+    pub account: ExportAccountDto,
+    pub record: Option<CreativeRecordDetail>,
+    pub uploads: Vec<UploadDto>,
+    pub referrals: Vec<ReferralDto>,
+    pub cases: Vec<CaseDto>,
+    pub audit_history: Vec<AuditEventDto>,
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
@@ -191,6 +218,7 @@ pub(crate) struct RecordRow {
     pub(crate) opted_in: bool,
     pub(crate) public_review_state: String,
     pub(crate) approved_public_fingerprint: Option<String>,
+    pub(crate) anonymized_at: Option<DateTime<Utc>>,
     pub(crate) created_at: DateTime<Utc>,
     pub(crate) updated_at: DateTime<Utc>,
 }
@@ -240,6 +268,7 @@ impl RecordRow {
             opted_in: self.opted_in,
             public_review_state: self.public_review_state,
             is_listed: listed,
+            anonymized_at: self.anonymized_at,
             created_at: self.created_at,
             updated_at: self.updated_at,
         }
@@ -318,7 +347,7 @@ pub(crate) const RECORD_COLUMNS: &str = r#"
     acknowledged_info_use, account_state, version, app_state,
     received_at, latest_receipt_at, duplicate_flag, duplicate_linked_to_id,
     update_pending, update_reason, opted_in, public_review_state,
-    approved_public_fingerprint, created_at, updated_at
+    approved_public_fingerprint, anonymized_at, created_at, updated_at
 "#;
 
 #[derive(sqlx::FromRow)]
@@ -1246,4 +1275,172 @@ pub async fn create_case(
     tx.commit().await?;
 
     Ok((StatusCode::CREATED, Json(case_row.into_dto())))
+}
+
+#[derive(sqlx::FromRow)]
+struct ExportAccountRow {
+    id: Uuid,
+    email: Option<String>,
+    display_name: String,
+    role: String,
+    created_at: DateTime<Utc>,
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/records/me/export",
+    responses(
+        (status = 200, description = "RA 10173 subject data access export (excludes council internal notes)", body = CreativeDataExportDto),
+        (status = 401, description = "Not authenticated", body = crate::error::ErrorBody),
+        (status = 403, description = "Only creative accounts have personal data exports", body = crate::error::ErrorBody)
+    )
+)]
+pub async fn export_my_data(
+    State(state): State<AppState>,
+    session: AuthenticatedSession,
+) -> Result<Json<CreativeDataExportDto>, ApiError> {
+    if session.user.role != Role::Creative {
+        return Err(ApiError::Forbidden);
+    }
+
+    let account_row = sqlx::query_as::<_, ExportAccountRow>(
+        r#"
+        SELECT id, email, display_name, role, created_at
+        FROM users
+        WHERE id = $1
+        "#,
+    )
+    .bind(session.user.id)
+    .fetch_one(&state.pool)
+    .await?;
+
+    let select_sql = format!("SELECT {RECORD_COLUMNS} FROM creative_records WHERE user_id = $1");
+    let record_row = sqlx::query_as::<_, RecordRow>(&select_sql)
+        .bind(session.user.id)
+        .fetch_optional(&state.pool)
+        .await?;
+
+    let record_id = record_row.as_ref().map(|r| r.id);
+    let record_detail = record_row.map(RecordRow::into_detail);
+
+    let upload_rows = sqlx::query_as::<_, UploadRow>(
+        r#"
+        SELECT id, owner_user_id, creative_record_id, object_key, original_filename,
+               content_type, size_bytes, exif_stripped, approved_for_public, created_at
+        FROM evidence_uploads
+        WHERE taken_down_at IS NULL
+          AND (owner_user_id = $1 OR ($2::uuid IS NOT NULL AND creative_record_id = $2))
+        ORDER BY created_at DESC
+        "#,
+    )
+    .bind(session.user.id)
+    .bind(record_id)
+    .fetch_all(&state.pool)
+    .await?;
+
+    let referrals = if let Some(rid) = record_id {
+        let ref_sql =
+            format!("{REFERRAL_SELECT} WHERE r.creative_record_id = $1 ORDER BY r.created_at DESC");
+        sqlx::query_as::<_, ReferralJoinRow>(&ref_sql)
+            .bind(rid)
+            .fetch_all(&state.pool)
+            .await?
+            .into_iter()
+            .map(ReferralJoinRow::into_dto)
+            .collect()
+    } else {
+        Vec::new()
+    };
+
+    let cases = if let Some(rid) = record_id {
+        sqlx::query_as::<_, CaseRow>(
+            r#"
+            SELECT id, creative_record_id, referral_id, kind, state, reason,
+                   resolution_note, resolved_at, created_at, updated_at
+            FROM cases
+            WHERE creative_record_id = $1
+            ORDER BY created_at DESC
+            "#,
+        )
+        .bind(rid)
+        .fetch_all(&state.pool)
+        .await?
+        .into_iter()
+        .map(CaseRow::into_dto)
+        .collect()
+    } else {
+        Vec::new()
+    };
+
+    let audit_history = if let Some(rid) = record_id {
+        sqlx::query_as::<_, AuditEventRow>(
+            r#"
+            SELECT id, actor_id, actor_role, via_coordinator_id, entity_type,
+                   entity_id, action, from_state, to_state, reason, created_at
+            FROM audit_events
+            WHERE action NOT IN ('internal_notes_updated', 'duplicate_cleared', 'duplicate_linked')
+              AND (
+                (entity_type = 'creative_record' AND entity_id = $1)
+                OR (
+                  entity_type = 'referral'
+                  AND entity_id IN (SELECT id FROM referrals WHERE creative_record_id = $1)
+                )
+                OR (
+                  entity_type = 'case'
+                  AND entity_id IN (SELECT id FROM cases WHERE creative_record_id = $1)
+                )
+              )
+            ORDER BY id DESC
+            LIMIT 100
+            "#,
+        )
+        .bind(rid)
+        .fetch_all(&state.pool)
+        .await?
+        .into_iter()
+        .map(AuditEventRow::into_dto)
+        .collect()
+    } else {
+        Vec::new()
+    };
+
+    let mut tx = state.pool.begin().await?;
+    let (entity_type, entity_id) = match record_id {
+        Some(rid) => (AuditEntityType::CreativeRecord, rid),
+        None => (AuditEntityType::Account, session.user.id),
+    };
+    append_audit_event(
+        &mut tx,
+        AuditEventInput {
+            actor_id: Some(session.user.id),
+            actor_role: session.user.role.as_str(),
+            via_coordinator_id: None,
+            entity_type,
+            entity_id,
+            action: "data_export_requested",
+            from_state: None,
+            to_state: None,
+            reason: None,
+        },
+    )
+    .await?;
+    tx.commit().await?;
+
+    let notice = "RA 10173 Subject Data Access Export — includes your account, creative record, uploaded files, referrals, cases, and visible history. Council-only internal notes are excluded.";
+    Ok(Json(CreativeDataExportDto {
+        exported_at: Utc::now(),
+        notice: notice.to_string(),
+        account: ExportAccountDto {
+            id: account_row.id,
+            email: account_row.email,
+            display_name: account_row.display_name,
+            role: account_row.role,
+            created_at: account_row.created_at,
+        },
+        record: record_detail,
+        uploads: upload_rows.into_iter().map(UploadRow::into_dto).collect(),
+        referrals,
+        cases,
+        audit_history,
+    }))
 }

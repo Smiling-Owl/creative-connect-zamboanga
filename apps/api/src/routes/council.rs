@@ -29,7 +29,7 @@ const COUNCIL_RECORD_COLUMNS: &str = r#"
     acknowledged_info_use, internal_notes, account_state, version, app_state,
     received_at, latest_receipt_at, duplicate_flag, duplicate_linked_to_id,
     update_pending, update_reason, opted_in, public_review_state,
-    approved_public_fingerprint, created_at, updated_at
+    approved_public_fingerprint, anonymized_at, created_at, updated_at
 "#;
 
 pub fn router() -> Router<AppState> {
@@ -57,6 +57,10 @@ pub fn router() -> Router<AppState> {
         .route(
             "/api/v1/council/records/{id}/resolve-duplicate",
             post(resolve_duplicate),
+        )
+        .route(
+            "/api/v1/council/records/{id}/anonymize",
+            post(anonymize_record),
         )
         .route("/api/v1/council/cases/{id}/resolve", post(resolve_case))
         .route("/api/v1/council/jobs", get(list_jobs))
@@ -172,6 +176,16 @@ pub struct CouncilQueueQuery {
     pub q: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AnonymizeRecordResponse {
+    pub id: Uuid,
+    pub anonymized_at: DateTime<Utc>,
+    pub reason: String,
+    pub uploads_deleted: i64,
+    pub sessions_revoked: i64,
+}
+
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CouncilNotesPayload {
@@ -247,6 +261,7 @@ struct CouncilRecordRow {
     opted_in: bool,
     public_review_state: String,
     approved_public_fingerprint: Option<String>,
+    anonymized_at: Option<DateTime<Utc>>,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
 }
@@ -323,6 +338,7 @@ impl CouncilRecordRow {
                 opted_in: self.opted_in,
                 public_review_state: self.public_review_state,
                 is_listed: listed,
+                anonymized_at: self.anonymized_at,
                 created_at: self.created_at,
                 updated_at: self.updated_at,
             },
@@ -1300,4 +1316,209 @@ pub async fn resolve_case(
 
     let response = load_council_record_response(&state.pool, record_id).await?;
     Ok(Json(response))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/council/records/{id}/anonymize",
+    params(
+        ("id" = Uuid, Path, description = "Creative record ID")
+    ),
+    request_body = ReasonPayload,
+    responses(
+        (status = 200, description = "Creative record and linked personal data anonymized under RA 10173", body = AnonymizeRecordResponse),
+        (status = 400, description = "Reason is required", body = crate::error::ErrorBody),
+        (status = 401, description = "Not authenticated", body = crate::error::ErrorBody),
+        (status = 403, description = "Council role required", body = crate::error::ErrorBody),
+        (status = 404, description = "Record not found", body = crate::error::ErrorBody),
+        (status = 409, description = "Already anonymized or missing withdrawal case", body = crate::error::ErrorBody)
+    )
+)]
+pub async fn anonymize_record(
+    State(state): State<AppState>,
+    session: AuthenticatedSession,
+    Path(id): Path<Uuid>,
+    Json(req): Json<ReasonPayload>,
+) -> Result<Json<AnonymizeRecordResponse>, ApiError> {
+    require_council(&session)?;
+
+    let reason = req.reason.trim();
+    if reason.is_empty() {
+        return Err(ApiError::BadRequest(
+            "Provide an audit reason before anonymizing this record.".to_string(),
+        ));
+    }
+
+    let mut tx = state.pool.begin().await?;
+    let lock_sql =
+        format!("SELECT {COUNCIL_RECORD_COLUMNS} FROM creative_records WHERE id = $1 FOR UPDATE");
+    let row = sqlx::query_as::<_, CouncilRecordRow>(&lock_sql)
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(ApiError::NotFound)?;
+
+    if row.anonymized_at.is_some() {
+        return Err(ApiError::Conflict(
+            "This creative record has already been anonymized.".to_string(),
+        ));
+    }
+
+    let has_withdrawal: bool = sqlx::query_scalar(
+        r#"
+        SELECT EXISTS(
+            SELECT 1
+            FROM cases
+            WHERE creative_record_id = $1
+              AND kind = 'withdrawal'
+        )
+        "#,
+    )
+    .bind(id)
+    .fetch_one(&mut *tx)
+    .await?;
+    if !has_withdrawal {
+        return Err(ApiError::Conflict(
+            "Open a withdrawal case before anonymizing a creative record.".to_string(),
+        ));
+    }
+
+    let prev_user_id = row.user_id;
+    let anonymized_at: DateTime<Utc> = sqlx::query_scalar(
+        r#"
+        UPDATE creative_records
+        SET display_name = 'Withdrawn Creative (Anonymized)',
+            legal_name = 'Anonymized',
+            practice = 'Anonymized',
+            skills = '[]'::jsonb,
+            interests = '[]'::jsonb,
+            followup_channel = NULL,
+            followup_coordinator_id = NULL,
+            evidence_items = '[]'::jsonb,
+            internal_notes = '',
+            opted_in = false,
+            public_review_state = 'not_submitted',
+            approved_public_fingerprint = NULL,
+            account_state = 'none',
+            user_id = NULL,
+            anonymized_at = now(),
+            updated_at = now()
+        WHERE id = $1
+        RETURNING anonymized_at
+        "#,
+    )
+    .bind(id)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    sqlx::query(
+        r#"
+        UPDATE cases
+        SET state = 'resolved',
+            resolution_note = COALESCE(resolution_note, $1),
+            resolved_by_user_id = COALESCE(resolved_by_user_id, $2),
+            resolved_at = COALESCE(resolved_at, now()),
+            updated_at = now()
+        WHERE creative_record_id = $3
+          AND kind = 'withdrawal'
+          AND state = 'open'
+        "#,
+    )
+    .bind(reason)
+    .bind(session.user.id)
+    .bind(id)
+    .execute(&mut *tx)
+    .await?;
+
+    let upload_keys: Vec<String> = sqlx::query_scalar(
+        r#"
+        UPDATE evidence_uploads
+        SET taken_down_at = now(),
+            takedown_reason = $1,
+            taken_down_by_user_id = $2
+        WHERE taken_down_at IS NULL
+          AND (
+            creative_record_id = $3
+            OR ($4::uuid IS NOT NULL AND owner_user_id = $4)
+          )
+        RETURNING object_key
+        "#,
+    )
+    .bind(reason)
+    .bind(session.user.id)
+    .bind(id)
+    .bind(prev_user_id)
+    .fetch_all(&mut *tx)
+    .await?;
+
+    let mut sessions_revoked = 0i64;
+    if let Some(uid) = prev_user_id {
+        let user_role: Option<String> =
+            sqlx::query_scalar("SELECT role FROM users WHERE id = $1 FOR UPDATE")
+                .bind(uid)
+                .fetch_optional(&mut *tx)
+                .await?;
+        if user_role.as_deref() == Some("creative") {
+            let rev_res = sqlx::query(
+                r#"
+                UPDATE sessions
+                SET revoked_at = now()
+                WHERE user_id = $1
+                  AND revoked_at IS NULL
+                "#,
+            )
+            .bind(uid)
+            .execute(&mut *tx)
+            .await?;
+            sessions_revoked = i64::try_from(rev_res.rows_affected()).unwrap_or(0);
+
+            sqlx::query(
+                r#"
+                UPDATE users
+                SET email = NULL,
+                    password_hash = NULL,
+                    display_name = 'Withdrawn Creative (Anonymized)',
+                    is_active = false,
+                    updated_at = now()
+                WHERE id = $1
+                "#,
+            )
+            .bind(uid)
+            .execute(&mut *tx)
+            .await?;
+        }
+    }
+
+    append_audit_event(
+        &mut tx,
+        AuditEventInput {
+            actor_id: Some(session.user.id),
+            actor_role: session.user.role.as_str(),
+            via_coordinator_id: None,
+            entity_type: AuditEntityType::CreativeRecord,
+            entity_id: id,
+            action: "record_anonymized",
+            from_state: Some(&row.app_state),
+            to_state: Some("anonymized"),
+            reason: Some(reason),
+        },
+    )
+    .await?;
+
+    tx.commit().await?;
+
+    let uploads_deleted = i64::try_from(upload_keys.len()).unwrap_or(0);
+    for key in upload_keys {
+        if let Err(err) = state.storage.delete(&key).await {
+            tracing::warn!(error = %err, object_key = %key, "best-effort upload delete failed");
+        }
+    }
+
+    Ok(Json(AnonymizeRecordResponse {
+        id,
+        anonymized_at,
+        reason: reason.to_string(),
+        uploads_deleted,
+        sessions_revoked,
+    }))
 }

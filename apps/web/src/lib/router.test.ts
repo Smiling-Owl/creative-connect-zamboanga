@@ -148,6 +148,7 @@ describe('router helpers', () => {
     expect(canAccessRoute('council', '/coordinator')).toBe(false);
     expect(canAccessRoute('council', '/council')).toBe(true);
     expect(canAccessRoute('council', '/council/admin')).toBe(true);
+    expect(canAccessRoute('council', '/council/guidance')).toBe(true);
     expect(canAccessRoute('council', '/council/applications/rec-1')).toBe(true);
     expect(canAccessRoute('council', '/council/opportunities')).toBe(true);
     expect(canAccessRoute('council', '/council/opportunities/new')).toBe(true);
@@ -157,16 +158,19 @@ describe('router helpers', () => {
 
     expect(canAccessRoute('creative', '/me/referrals')).toBe(true);
     expect(canAccessRoute('creative', '/council/admin')).toBe(false);
+    expect(canAccessRoute('creative', '/council/guidance')).toBe(false);
     expect(canAccessRoute('creative', '/council/opportunities')).toBe(false);
     expect(canAccessRoute('creative', '/council/referrals/opp-1')).toBe(false);
 
     expect(canAccessRoute('coordinator', '/council/admin')).toBe(false);
+    expect(canAccessRoute('coordinator', '/council/guidance')).toBe(false);
     expect(canAccessRoute('coordinator', '/council/applications/rec-1')).toBe(false);
     expect(canAccessRoute('coordinator', '/council/opportunities')).toBe(false);
     expect(canAccessRoute('coordinator', '/me/referrals')).toBe(false);
 
     expect(canAccessRoute('creative', '/council/applications/rec-1')).toBe(false);
     expect(canAccessRoute('guest', '/council/admin')).toBe(false);
+    expect(canAccessRoute('guest', '/council/guidance')).toBe(false);
     expect(canAccessRoute('guest', '/council/applications/rec-1')).toBe(false);
     expect(canAccessRoute('guest', '/me/referrals')).toBe(false);
   });

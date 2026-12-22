@@ -66,6 +66,7 @@ const baseServer: CreativeRecordDetail = {
   optedIn: false,
   publicReviewState: 'not_submitted',
   isListed: false,
+  anonymizedAt: null,
   createdAt: '2026-12-20T00:00:00Z',
   updatedAt: '2026-12-20T01:00:00Z',
 };

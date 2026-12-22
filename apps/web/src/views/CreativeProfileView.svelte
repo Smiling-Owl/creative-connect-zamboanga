@@ -52,7 +52,38 @@
   let withdrawalSubmitting = $state(false);
   let withdrawalError = $state<string | null>(null);
   let withdrawalSuccess = $state<string | null>(null);
+  let exportingData = $state(false);
+  let exportDataError = $state<string | null>(null);
+  let exportDataSuccess = $state<string | null>(null);
   let errorEl = $state<HTMLDivElement | null>(null);
+
+  async function handleExportMyData() {
+    exportingData = true;
+    exportDataError = null;
+    exportDataSuccess = null;
+    try {
+      const data = await api.exportMyData();
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'junto-my-data.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      exportDataSuccess = 'Downloaded junto-my-data.json (RA 10173 data export logged).';
+    } catch (err) {
+      exportDataError =
+        err instanceof ApiClientError
+          ? err.message
+          : 'Unable to download your data export right now.';
+    } finally {
+      exportingData = false;
+    }
+  }
 
   let uploadingFile = $state(false);
   let uploadApprovedForPublic = $state(false);
@@ -541,6 +572,32 @@
         </button>
       </div>
     </form>
+
+    <section class="public-card profile-form" aria-labelledby="dsar-heading">
+      <h2 id="dsar-heading">Your data rights (RA 10173)</h2>
+      <p class="muted">
+        Download a copy of your account, creative record, uploaded evidence metadata, referrals, cases, and visible
+        history as JSON. Council-only internal notes are excluded.
+      </p>
+      {#if exportDataSuccess}
+        <Notice tone="success" title={exportDataSuccess} />
+      {/if}
+      {#if exportDataError}
+        <Notice tone="danger" role="alert" title="Export failed">
+          <p>{exportDataError}</p>
+        </Notice>
+      {/if}
+      <div class="action-row">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          disabled={exportingData}
+          onclick={() => void handleExportMyData()}
+        >
+          {exportingData ? 'Preparing export…' : 'Download my data (JSON)'}
+        </button>
+      </div>
+    </section>
   {/if}
 </section>
 

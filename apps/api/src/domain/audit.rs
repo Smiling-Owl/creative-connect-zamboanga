@@ -9,6 +9,7 @@ pub enum AuditEntityType {
     Case,
     Account,
     Session,
+    Guidance,
 }
 
 impl AuditEntityType {
@@ -20,6 +21,7 @@ impl AuditEntityType {
             Self::Case => "case",
             Self::Account => "account",
             Self::Session => "session",
+            Self::Guidance => "guidance",
         }
     }
 }

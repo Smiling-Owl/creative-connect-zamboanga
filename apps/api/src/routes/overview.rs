@@ -149,6 +149,8 @@ struct RecordStatsRow {
     total: i64,
     received: i64,
     under_review: i64,
+    pending_received: i64,
+    pending_under_review: i64,
     changes_requested: i64,
     verified: i64,
     declined: i64,
@@ -350,6 +352,11 @@ fn summarize_action(action: &str) -> &'static str {
         "outcome_recorded" => "Support attendance outcome recorded.",
         "outcome_corrected" => "Recorded support outcome corrected by the council.",
         "outcome_correction_requested" => "Outcome correction request opened.",
+        "record_anonymized" => "Withdrawn creative record anonymized under RA 10173.",
+        "data_export_requested" => "Creative requested a personal data export.",
+        "guidance_created" => "Council guidance item created.",
+        "guidance_updated" => "Council guidance item updated.",
+        "guidance_deleted" => "Council guidance item removed.",
         _ => "Record activity recorded.",
     }
 }
@@ -377,13 +384,16 @@ pub async fn get_council_overview(
             count(*) FILTER (WHERE duplicate_linked_to_id IS NULL)::bigint AS total,
             count(*) FILTER (WHERE duplicate_linked_to_id IS NULL AND app_state = 'received')::bigint AS received,
             count(*) FILTER (WHERE duplicate_linked_to_id IS NULL AND app_state = 'under_review')::bigint AS under_review,
+            count(*) FILTER (WHERE duplicate_linked_to_id IS NULL AND anonymized_at IS NULL AND app_state = 'received')::bigint AS pending_received,
+            count(*) FILTER (WHERE duplicate_linked_to_id IS NULL AND anonymized_at IS NULL AND app_state = 'under_review')::bigint AS pending_under_review,
             count(*) FILTER (WHERE duplicate_linked_to_id IS NULL AND app_state = 'changes_requested')::bigint AS changes_requested,
             count(*) FILTER (WHERE duplicate_linked_to_id IS NULL AND app_state = 'verified')::bigint AS verified,
             count(*) FILTER (WHERE duplicate_linked_to_id IS NULL AND app_state = 'declined')::bigint AS declined,
             count(*) FILTER (WHERE duplicate_linked_to_id IS NOT NULL)::bigint AS linked_aliases_excluded,
-            count(*) FILTER (WHERE duplicate_linked_to_id IS NULL AND update_pending = true)::bigint AS pending_profile_updates,
+            count(*) FILTER (WHERE duplicate_linked_to_id IS NULL AND anonymized_at IS NULL AND update_pending = true)::bigint AS pending_profile_updates,
             count(*) FILTER (
                 WHERE duplicate_linked_to_id IS NULL
+                  AND anonymized_at IS NULL
                   AND app_state IN ('received', 'under_review')
                   AND latest_receipt_at <= now() - interval '5 days'
             )::bigint AS overdue,
@@ -508,8 +518,8 @@ pub async fn get_council_overview(
         excludes_device_drafts_note:
             "Received council records only; coordinator device drafts and unsent queues are excluded.",
         pending_reviews: PendingReviewsSummary {
-            new_or_resubmitted: record_stats.received,
-            under_review: record_stats.under_review,
+            new_or_resubmitted: record_stats.pending_received,
+            under_review: record_stats.pending_under_review,
             pending_profile_updates: record_stats.pending_profile_updates,
             open_cases,
             overdue: record_stats.overdue,
