@@ -55,9 +55,7 @@ pub async fn origin_csrf_middleware(
                 .map(|value| value == state.allowed_origin)
                 .unwrap_or(false);
             if !allowed {
-                return Err(ApiError::Forbidden(
-                    "Cross-origin request rejected.".to_string(),
-                ));
+                return Err(ApiError::Forbidden);
             }
         }
     }
