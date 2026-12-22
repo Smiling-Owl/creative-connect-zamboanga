@@ -824,4 +824,117 @@ describe('api client', () => {
       code: 'forbidden',
     });
   });
+
+  it('calls Milestone 3A Wave 1 council admin, staff invite, and password reset endpoints', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => [] })
+      .mockResolvedValueOnce({ ok: true, status: 201, json: async () => ({ id: 'site-c', code: 'SITE-C' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ staff: [], pendingInvites: [] }) })
+      .mockResolvedValueOnce({ ok: true, status: 201, json: async () => ({ id: 'inv-1', token: 'tok-staff' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ revokedCount: 2 }) })
+      .mockResolvedValueOnce({ ok: true, status: 201, json: async () => sampleUser })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ message: 'If an account matches...' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ message: 'Password updated.' }) });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await api.councilSites();
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/council/sites',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+
+    await api.createSite({ code: 'SITE-C', name: 'Demo Site C', kind: 'barangay_hall' });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/council/sites',
+      expect.objectContaining({ method: 'POST' }),
+    );
+
+    await api.councilStaff();
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      '/api/v1/council/staff',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+
+    const inv = await api.inviteStaff({
+      email: 'coord-c@demo.invalid',
+      displayName: 'Demo Coord C',
+      role: 'coordinator',
+      siteId: 'site-c',
+    });
+    expect(inv.token).toBe('tok-staff');
+
+    const revoked = await api.revokeStaffSessions('staff-1');
+    expect(revoked.revokedCount).toBe(2);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      5,
+      '/api/v1/council/staff/staff-1/revoke-sessions',
+      expect.objectContaining({ method: 'POST' }),
+    );
+
+    const accepted = await api.acceptStaffInvite({ token: 'tok-staff', password: 'demo-password-123' });
+    expect(accepted.id).toBe(sampleUser.id);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      6,
+      '/api/v1/auth/accept-staff-invite',
+      expect.objectContaining({ method: 'POST' }),
+    );
+
+    await api.requestPasswordReset('jun@demo.invalid');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      7,
+      '/api/v1/auth/password-reset/request',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ email: 'jun@demo.invalid' }),
+      }),
+    );
+
+    await api.confirmPasswordReset({ token: 'reset-tok', newPassword: 'new-password-123' });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      8,
+      '/api/v1/auth/password-reset/confirm',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ token: 'reset-tok', newPassword: 'new-password-123' }),
+      }),
+    );
+  });
+
+  it('calls Milestone 3A Wave 2 recordUploads and takedownUpload endpoints', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => [] })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          id: 'up-1',
+          takenDownAt: '2026-12-21T01:30:00Z',
+          reason: 'Contains personal ID',
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const list = await api.recordUploads('rec-1');
+    expect(list).toEqual([]);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/records/rec-1/uploads',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+
+    const takenDown = await api.takedownUpload('up-1', 'Contains personal ID');
+    expect(takenDown.reason).toBe('Contains personal ID');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/council/uploads/up-1/takedown',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ reason: 'Contains personal ID' }),
+      }),
+    );
+  });
 });

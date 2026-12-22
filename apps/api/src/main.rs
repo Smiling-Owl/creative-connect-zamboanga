@@ -5,7 +5,7 @@ use std::time::Duration;
 use axum::http::header::{HeaderName, AUTHORIZATION, CONTENT_TYPE};
 use axum::http::{HeaderValue, Method};
 use junto_api::config::Config;
-use junto_api::jobs::process_next_job;
+use junto_api::jobs::{enqueue_scheduled_digests, process_next_job};
 use junto_api::notifications::NotificationClient;
 use junto_api::routes::{self, AppState};
 use junto_api::security::AuthRateLimiter;
@@ -65,6 +65,27 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
 
+    let scheduler_pool = pool.clone();
+    let mut scheduler_shutdown_rx = shutdown_tx.subscribe();
+    let scheduler_handle = tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_secs(3600));
+        loop {
+            tokio::select! {
+                _ = interval.tick() => {
+                    if let Err(err) = enqueue_scheduled_digests(&scheduler_pool).await {
+                        tracing::error!(error = %err, "scheduled digest enqueue failed");
+                    }
+                }
+                _ = scheduler_shutdown_rx.changed() => {
+                    if *scheduler_shutdown_rx.borrow() {
+                        tracing::info!("scheduled digest task shutting down");
+                        break;
+                    }
+                }
+            }
+        }
+    });
+
     let cors = CorsLayer::new()
         .allow_origin(cfg.cors_origin.parse::<HeaderValue>()?)
         .allow_methods([Method::GET, Method::POST, Method::PATCH, Method::DELETE])
@@ -92,6 +113,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .await?;
 
     let _ = worker_handle.await;
+    let _ = scheduler_handle.await;
     Ok(())
 }
 

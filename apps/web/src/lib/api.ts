@@ -446,6 +446,70 @@ export interface JobSummaryDto {
   completedAt: string | null;
 }
 
+export type SiteKind = 'barangay_hall' | 'school' | 'council_office';
+export type StaffRole = 'coordinator' | 'council';
+
+export interface SiteDto {
+  id: string;
+  code: string;
+  name: string;
+  kind: SiteKind;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface StaffMemberDto {
+  id: string;
+  email: string;
+  displayName: string;
+  role: StaffRole;
+  siteId: string | null;
+  siteName: string | null;
+  isActive: boolean;
+  activeSessionCount: number;
+  createdAt: string;
+}
+
+export interface PendingStaffInviteDto {
+  id: string;
+  email: string;
+  displayName: string;
+  role: StaffRole;
+  siteId: string | null;
+  siteName: string | null;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface StaffListResponse {
+  staff: StaffMemberDto[];
+  pendingInvites: PendingStaffInviteDto[];
+}
+
+export interface StaffInviteResponse {
+  id: string;
+  token: string;
+  email: string;
+  displayName: string;
+  role: StaffRole;
+  siteId: string | null;
+  expiresAt: string;
+}
+
+export interface RevokeSessionsResponse {
+  revokedCount: number;
+}
+
+export interface MessageResponse {
+  message: string;
+}
+
+export interface TakedownUploadResponse {
+  id: string;
+  takenDownAt: string;
+  reason: string;
+}
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -926,4 +990,75 @@ export const api = {
     }
     return res.text();
   },
+
+  councilSites: () => fetchJson<SiteDto[]>('/api/v1/council/sites'),
+
+  createSite: (payload: { code: string; name: string; kind: SiteKind }) =>
+    fetchJson<SiteDto>('/api/v1/council/sites', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateSite: (id: string, payload: { name?: string; isActive?: boolean }) =>
+    fetchJson<SiteDto>(`/api/v1/council/sites/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  councilStaff: () => fetchJson<StaffListResponse>('/api/v1/council/staff'),
+
+  inviteStaff: (payload: {
+    email: string;
+    displayName: string;
+    role: StaffRole;
+    siteId?: string;
+  }) =>
+    fetchJson<StaffInviteResponse>('/api/v1/council/staff/invite', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateStaff: (id: string, payload: { isActive?: boolean; siteId?: string }) =>
+    fetchJson<StaffMemberDto>(`/api/v1/council/staff/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  revokeStaffSessions: (id: string) =>
+    fetchJson<RevokeSessionsResponse>(
+      `/api/v1/council/staff/${encodeURIComponent(id)}/revoke-sessions`,
+      {
+        method: 'POST',
+      },
+    ),
+
+  acceptStaffInvite: (payload: { token: string; password: string }) =>
+    fetchJson<AuthUser>('/api/v1/auth/accept-staff-invite', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  requestPasswordReset: (email: string) =>
+    fetchJson<MessageResponse>('/api/v1/auth/password-reset/request', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+
+  confirmPasswordReset: (payload: { token: string; newPassword: string }) =>
+    fetchJson<MessageResponse>('/api/v1/auth/password-reset/confirm', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  recordUploads: (recordId: string) =>
+    fetchJson<UploadDto[]>(`/api/v1/records/${encodeURIComponent(recordId)}/uploads`),
+
+  takedownUpload: (uploadId: string, reason: string) =>
+    fetchJson<TakedownUploadResponse>(
+      `/api/v1/council/uploads/${encodeURIComponent(uploadId)}/takedown`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      },
+    ),
 };

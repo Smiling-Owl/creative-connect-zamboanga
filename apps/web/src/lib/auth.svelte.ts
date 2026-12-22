@@ -75,6 +75,18 @@ class AuthState {
       this.loading = false;
     }
   }
+
+  async acceptStaffInvite(payload: { token: string; password: string }): Promise<AuthUser> {
+    this.loading = true;
+    try {
+      const accepted = await api.acceptStaffInvite(payload);
+      this.user = accepted;
+      this.initialized = true;
+      return accepted;
+    } finally {
+      this.loading = false;
+    }
+  }
 }
 
 export const auth = new AuthState();

@@ -4,7 +4,7 @@
   import { auth } from '../lib/auth.svelte';
   import { defaultRouteForRole, router, type RoutePath } from '../lib/router.svelte';
 
-  type AccessMode = 'signin' | 'signup' | 'claim';
+  type AccessMode = 'signin' | 'signup' | 'claim' | 'staff';
 
   interface FieldError {
     fieldId: string;
@@ -40,6 +40,10 @@
   let claimPassword = $state('');
   let claimDisplayName = $state('');
 
+  // Staff invitation acceptance fields
+  let staffToken = $state('');
+  let staffPassword = $state('');
+
   // Active sessions state when signed in
   let sessions = $state<SessionSummary[]>([]);
   let sessionsLoading = $state(false);
@@ -50,6 +54,7 @@
     { id: 'signin', label: 'Sign in' },
     { id: 'signup', label: 'Create account' },
     { id: 'claim', label: 'Claim assisted record' },
+    { id: 'staff', label: 'Staff invite' },
   ];
 
   function errorFor(fieldId: string): string | undefined {
@@ -209,6 +214,48 @@
       claimToken = '';
       claimPassword = '';
       statusMessage = `Assisted record claimed and linked to ${user.displayName}.`;
+    } catch (err) {
+      formError = describeError(err);
+      await focusErrorSummary();
+    } finally {
+      submitting = false;
+    }
+  }
+
+  async function handleStaffInvite(event: SubmitEvent) {
+    event.preventDefault();
+    formError = null;
+    statusMessage = null;
+
+    const errors: FieldError[] = [];
+    if (!staffToken.trim()) {
+      errors.push({
+        fieldId: 'staff-token',
+        message: 'Enter the one-time staff invitation token.',
+      });
+    }
+    if (staffPassword.length < 8) {
+      errors.push({
+        fieldId: 'staff-password',
+        message: 'Choose a password with at least 8 characters.',
+      });
+    }
+
+    fieldErrors = errors;
+    if (errors.length > 0) {
+      await focusErrorSummary();
+      return;
+    }
+
+    submitting = true;
+    try {
+      const user = await auth.acceptStaffInvite({
+        token: staffToken.trim(),
+        password: staffPassword,
+      });
+      staffToken = '';
+      staffPassword = '';
+      onNavigate(defaultRouteForRole(user.role));
     } catch (err) {
       formError = describeError(err);
       await focusErrorSummary();
@@ -603,7 +650,7 @@
         </div>
         </form>
       </div>
-    {:else}
+    {:else if mode === 'claim'}
       <div id="panel-claim" role="tabpanel" aria-labelledby="tab-claim">
         <form
           class="public-card auth-form"
@@ -698,6 +745,59 @@
             Token expired or lost?
           </a>
         </div>
+        </form>
+      </div>
+    {:else}
+      <div id="panel-staff" role="tabpanel" aria-labelledby="tab-staff">
+        <form class="public-card auth-form" novalidate onsubmit={handleStaffInvite}>
+          <h2>Accept a staff invitation</h2>
+          <p class="muted">
+            If a council administrator invited you as a coordinator or council staff member, enter your one-time
+            invitation token and choose a password.
+          </p>
+
+          <label class="field-inline" for="staff-token">
+            <span>Staff invitation token</span>
+            <input
+              id="staff-token"
+              name="token"
+              type="text"
+              autocomplete="one-time-code"
+              required
+              bind:value={staffToken}
+              aria-invalid={errorFor('staff-token') ? 'true' : undefined}
+              aria-describedby={errorFor('staff-token') ? 'staff-token-error' : undefined}
+            />
+            {#if errorFor('staff-token')}
+              <span id="staff-token-error" class="field-error">{errorFor('staff-token')}</span>
+            {/if}
+          </label>
+
+          <label class="field-inline" for="staff-password">
+            <span>Choose a password</span>
+            <span id="staff-password-hint" class="field-hint">Use at least 8 characters.</span>
+            <input
+              id="staff-password"
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              required
+              bind:value={staffPassword}
+              aria-invalid={errorFor('staff-password') ? 'true' : undefined}
+              aria-describedby={errorFor('staff-password')
+                ? 'staff-password-hint staff-password-error'
+                : 'staff-password-hint'}
+            />
+            {#if errorFor('staff-password')}
+              <span id="staff-password-error" class="field-error">{errorFor('staff-password')}</span>
+            {/if}
+          </label>
+
+          <div class="action-row">
+            <button type="submit" class="btn btn-primary" disabled={submitting}>
+              {submitting ? 'Activating account…' : 'Activate staff account'}
+            </button>
+          </div>
         </form>
       </div>
     {/if}

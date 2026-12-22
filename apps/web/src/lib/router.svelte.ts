@@ -14,6 +14,7 @@ export type StaticRoutePath =
   | '/me/referrals'
   | '/coordinator'
   | '/council'
+  | '/council/admin'
   | '/council/opportunities'
   | '/council/opportunities/new';
 
@@ -57,6 +58,7 @@ const KNOWN_STATIC_ROUTES: ReadonlySet<string> = new Set<StaticRoutePath>([
   '/me/referrals',
   '/coordinator',
   '/council',
+  '/council/admin',
   '/council/opportunities',
   '/council/opportunities/new',
 ]);
@@ -184,6 +186,7 @@ export function canAccessRoute(role: UserRole, path: RoutePath): boolean {
     case '/coordinator/records/:id':
       return role === 'coordinator';
     case '/council':
+    case '/council/admin':
     case '/council/applications/:id':
     case '/council/opportunities':
     case '/council/opportunities/new':
@@ -244,6 +247,8 @@ export function routeTitle(path: RoutePath): string {
       return 'Assisted record · JUNTO';
     case '/council':
       return 'Council overview · JUNTO';
+    case '/council/admin':
+      return 'Sites & staff admin · JUNTO';
     case '/council/applications/:id':
       return 'Application review · JUNTO';
     case '/council/opportunities':

@@ -1,3 +1,4 @@
+pub mod admin;
 pub mod auth;
 pub mod coordinator;
 pub mod council;
@@ -29,7 +30,14 @@ use crate::domain::types::{
     HealthResponse, PublicCreativeProfile, PublicEvidenceItem, PublicOpportunity,
 };
 use crate::error::ApiError;
-use crate::routes::auth::{ClaimRequest, LoginRequest, SessionSummary, SignupRequest};
+use crate::routes::admin::{
+    CreateSitePayload, InviteStaffPayload, PendingStaffInviteDto, RevokeSessionsResponse, SiteDto,
+    StaffInviteResponse, StaffListResponse, StaffMemberDto, UpdateSitePayload, UpdateStaffPayload,
+};
+use crate::routes::auth::{
+    AcceptStaffInviteRequest, ClaimRequest, LoginRequest, MessageResponse,
+    PasswordResetConfirmPayload, PasswordResetRequestPayload, SessionSummary, SignupRequest,
+};
 use crate::routes::coordinator::{
     ClaimTokenResponse, CoordinatorNotePayload, CoordinatorProfileUpdatePayload,
     CoordinatorRecordResponse,
@@ -56,7 +64,9 @@ use crate::routes::referrals::{
     RecordOutcomePayload, ReferralDto, ReferralReasonPayload, RespondReferralPayload,
     ReviewReferralPayload, VerifiedCandidateDto,
 };
-use crate::routes::uploads::{PresignedUrlDto, UploadDto};
+use crate::routes::uploads::{
+    PresignedUrlDto, TakedownUploadPayload, TakedownUploadResponse, UploadDto,
+};
 use crate::security::{security_headers_middleware, AuthRateLimiter};
 use crate::storage::ObjectStorage;
 
@@ -85,6 +95,9 @@ pub struct AppState {
         auth::list_sessions,
         auth::revoke_session,
         auth::claim_account,
+        auth::accept_staff_invite,
+        auth::request_password_reset,
+        auth::confirm_password_reset,
         records::create_record,
         records::get_my_record,
         records::get_record,
@@ -129,8 +142,17 @@ pub struct AppState {
         uploads::upload_evidence,
         uploads::get_upload_url,
         uploads::download_upload,
+        uploads::list_record_uploads,
+        uploads::takedown_upload,
         exports::export_records_csv,
-        exports::export_referrals_csv
+        exports::export_referrals_csv,
+        admin::list_sites,
+        admin::create_site,
+        admin::update_site,
+        admin::list_staff,
+        admin::invite_staff,
+        admin::update_staff,
+        admin::revoke_staff_sessions
     ),
     components(schemas(
         HealthResponse,
@@ -146,6 +168,10 @@ pub struct AppState {
         SignupRequest,
         LoginRequest,
         ClaimRequest,
+        AcceptStaffInviteRequest,
+        PasswordResetRequestPayload,
+        PasswordResetConfirmPayload,
+        MessageResponse,
         SessionSummary,
         EvidenceItem,
         IntakePayload,
@@ -197,6 +223,18 @@ pub struct AppState {
         JobSummaryDto,
         UploadDto,
         PresignedUrlDto,
+        TakedownUploadPayload,
+        TakedownUploadResponse,
+        SiteDto,
+        StaffMemberDto,
+        PendingStaffInviteDto,
+        StaffListResponse,
+        StaffInviteResponse,
+        RevokeSessionsResponse,
+        CreateSitePayload,
+        UpdateSitePayload,
+        InviteStaffPayload,
+        UpdateStaffPayload,
         crate::error::ErrorBody
     )),
     info(
@@ -235,6 +273,7 @@ pub fn router(state: AppState) -> Router {
         .merge(overview::router())
         .merge(uploads::router())
         .merge(exports::router())
+        .merge(admin::router())
         .layer(middleware::from_fn(security_headers_middleware))
         .with_state(state)
 }

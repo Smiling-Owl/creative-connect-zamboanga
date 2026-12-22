@@ -2,6 +2,19 @@
 
 Last updated: 2026-12-21.
 
+## Milestone 3A: Staff & Site Admin, Recovery, Takedown, & Packaging CI — 2026-12-21 (`feature/milestone-3`)
+
+- **Wave 1 (Staff & Site Admin, Remote Session Revocation, Real Password Reset, & Scheduled Digests)**:
+  - Added migration `0003_staff_admin_and_recovery.sql` (`password_reset_tokens`, `staff_invitations`).
+  - Added `Role::Council`-only endpoints (`apps/api/src/routes/admin.rs`): site CRUD (`GET/POST/PATCH /api/v1/council/sites`), staff roster & pending invites (`GET /api/v1/council/staff`), staff invitation (`POST /api/v1/council/staff/invite`), staff activation/site assignment (`PATCH /api/v1/council/staff/{id}` revoking sessions on deactivation), and remote session revocation (`POST /api/v1/council/staff/{id}/revoke-sessions`).
+  - Added rate-limited `POST /api/v1/auth/accept-staff-invite`, `POST /api/v1/auth/password-reset/request` (generic `200`, zero email enumeration), and `POST /api/v1/auth/password-reset/confirm` (revokes all active sessions).
+  - Added idempotent-per-UTC-day `enqueue_scheduled_digests` (`overdue_review_digest`, `profile_refresh_reminder`) and hourly scheduler task in `main.rs`.
+  - Built `CouncilAdminView.svelte` (`/council/admin`), Staff invite tab on `AccessView.svelte`, and real password reset forms on `RecoveryView.svelte`.
+- **Wave 2 (Upload Previews, Audited Takedown, & Docker/Backup-Restore CI)**:
+  - Added migration `0004_upload_takedown.sql` (`taken_down_at`, `takedown_reason`, `taken_down_by_user_id`).
+  - Added `ObjectStorage::delete`, `GET /api/v1/records/{id}/uploads`, `POST /api/v1/council/uploads/{id}/takedown` (unlinks evidence item, logs `upload_taken_down`, deletes stored object, returns `404` on `/url` & `/download`).
+  - Wired safe upload previews in `PublicProfileCard.svelte`, upload inspection & takedown in `CouncilRecordView.svelte`, expanded E2E journeys, and added `packaging` CI job in `.github/workflows/check.yml` verifying migrations, `pg_dump` backup/restore, and `apps/web/Dockerfile`.
+
 ## Milestone 2: Uploads, Durable Jobs, Audited Exports, Hardening & Packaging — 2026-12-21 (`feature/milestone-2`)
 
 - **Wave 1 (Protected Evidence Uploads & Postgres `SKIP LOCKED` Job Worker)**:
